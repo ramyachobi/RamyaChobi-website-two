@@ -77,7 +77,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const intent = await rpc('membership_gateway_create_intent',{
         p_internal_secret:INTERNAL_SECRET,p_client_name:name,p_phone:phone,p_selected_package:selectedPackage
       });
-      const site = process.env.APP_URL || 'https://ramyachobi-website-two.vercel.app';
+      const site = process.env.APP_URL || 'https://ramyachobi-website-two-seven.vercel.app';
       const base = site.replace(/\/$/,'');
       const created = await fetch(`${BASE_URL}/v1/payment/create`,{
         method:'POST',
