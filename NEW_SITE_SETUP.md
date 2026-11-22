@@ -33,3 +33,8 @@ For a completely independent site:
 - The imported app can still have security and runtime issues; production validation requires separate backends and end-to-end checks.
 - Dependency audits should be reviewed before accepting customer data or payment details.
 - Face search and Drive delivery should be verified independently; handoff notes describe prior implementation limitations.
+
+
+## RamyaChobi account deployment
+
+The private `ramyachobi/RamyaChobi-website-two` repository is linked to the `ramyachobi-website-two` Vercel project in the `ramyachobi1` team. Production and Preview use the new project via `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Restore the baseline database schema and verify bookings, portfolio, and delivery before taking customer submissions.
