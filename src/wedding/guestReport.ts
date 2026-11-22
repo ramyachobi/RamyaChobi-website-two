@@ -37,7 +37,38 @@ const downloadBlob = (blob: Blob, name: string) => {
 const nameForDownload = (report: WeddingGuestReport) =>
   "RamyaChobi_Guest_Report_" + (report.invitations.length === 1 ? asText(report.invitations[0].slug).replace(/[^a-z0-9_-]/gi, "_") : "All_Clients") + "_" + new Date().toISOString().slice(0,10);
 
-export function buildWeddingGuestReport(payload: any, invitationId?: string) {
+type GuestReportPayload = {
+  invitations?: Array<{ id: string; slug?: string; bride_name?: string; groom_name?: string }>;
+  events?: Array<{ id: string; invitation_id: string; title?: string; event_date?: string }>;
+  guests?: Array<{
+    invitation_id: string;
+    guest_name?: string;
+    phone?: string;
+    email?: string;
+    side?: string;
+    group_name?: string;
+    notes?: string;
+    message?: string;
+    rsvp_status?: string;
+    attending_count?: number;
+    max_attendees?: number;
+    responded_at?: string;
+  }>;
+  rsvps?: Array<{
+    invitation_id: string;
+    event_id?: string;
+    guest_name?: string;
+    phone?: string;
+    email?: string;
+    attendance?: string;
+    attendee_count?: number;
+    message?: string;
+    reviewed?: boolean;
+    created_at?: string;
+  }>;
+};
+
+export function buildWeddingGuestReport(payload: GuestReportPayload, invitationId?: string) {
   const invitations = (payload.invitations || []).filter((invitation: any) => !invitationId || invitation.id === invitationId);
   const ids = new Set<string>(invitations.map((invitation: any) => invitation.id));
   const invitationById = new Map<string, any>(invitations.map((invitation: any) => [invitation.id, invitation]));
