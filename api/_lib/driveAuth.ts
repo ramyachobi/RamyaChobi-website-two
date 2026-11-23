@@ -60,12 +60,48 @@ export async function getDriveConnection() {
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 
+type OAuthClient = { id: string; secret: string };
+
+export function hostingOAuthClient(): OAuthClient {
+  return { id: process.env.GOOGLE_OAUTH_CLIENT_ID || '', secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '' };
+}
+
+export function validOAuthClient(id: unknown, secret: unknown): OAuthClient {
+  if (typeof id !== 'string' || typeof secret !== 'string' ||
+      !/^[a-zA-Z0-9_-]{8,200}\.apps\.googleusercontent\.com$/.test(id.trim()) ||
+      !/^[a-zA-Z0-9_-]{10,256}$/.test(secret.trim())) {
+    throw new Error('Enter a valid Google Web Client ID and Client Secret.');
+  }
+  return { id: id.trim(), secret: secret.trim() };
+}
+
+// Preserve the encrypted format used by connections created with hosting keys.
+export function encryptDriveGrant(token: string, client: OAuthClient | null) {
+  return encryptDriveSecret(client ? JSON.stringify({ version: 1, token, client }) : token);
+}
+
+export function decryptDriveGrant(value: string): { token: string; client: OAuthClient | null } {
+  const raw = decryptDriveSecret(value);
+  if (!raw.startsWith('{')) return { token: raw, client: null };
+  const grant = JSON.parse(raw);
+  if (grant.version !== 1 || typeof grant.token !== 'string' || !grant.token) {
+    throw new Error('Stored Google Drive authorization is invalid.');
+  }
+  return { token: grant.token, client: validOAuthClient(grant.client?.id, grant.client?.secret) };
+}
+
+export async function storedOAuthClient() {
+  const connection = await getDriveConnection();
+  return connection?.encrypted_refresh_token
+    ? decryptDriveGrant(String(connection.encrypted_refresh_token)).client
+    : null;
+}
+
 export async function getDriveAccessToken() {
   const connection = await getDriveConnection();
   if (!connection?.encrypted_refresh_token) throw new Error('Google Drive is not connected. Connect an authorized Google account in Delivery Admin.');
-  const refreshToken = decryptDriveSecret(String(connection.encrypted_refresh_token));
-  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || '';
-  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET || '';
+  const { token: refreshToken, client } = decryptDriveGrant(String(connection.encrypted_refresh_token));
+  const { id: clientId, secret: clientSecret } = client || hostingOAuthClient();
   if (!clientId || !clientSecret) throw new Error('Google OAuth credentials are not configured on the server.');
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -86,4 +122,3 @@ export async function supabaseServiceRequest(path: string, init: RequestInit = {
 
 export type DriveOAuthState = { state: string; encrypted_admin_token: string; expires_at: string };
 export type DriveConnection = { id: number; account_email: string; encrypted_refresh_token: string; connected_at: string; updated_at: string };
-
