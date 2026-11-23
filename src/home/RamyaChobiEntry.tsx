@@ -23,7 +23,10 @@ export default function RamyaChobiEntry() {
       } catch {
         // The intro query parameter still permits this visit if storage is unavailable.
       }
-      window.history.replaceState({}, document.title, "/");
+      window.history.replaceState({}, document.title, "/" + window.location.hash);
+      if (window.location.hash === "#friendly-budget-packages") {
+        requestAnimationFrame(() => document.getElementById("friendly-budget-packages")?.scrollIntoView());
+      }
     }
   }, [canEnter]);
 

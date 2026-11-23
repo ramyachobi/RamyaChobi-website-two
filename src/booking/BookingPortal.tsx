@@ -1,6 +1,9 @@
 import AdminPushNotifications from './AdminPushNotifications';
 import ChatbotAdmin from './ChatbotAdmin';
 import MiniBooking from './MiniBooking';
+import BookingPackageSnapshot from '../packages/BookingPackageSnapshot';
+import type {PackageSnapshot} from '../packages/catalog';
+import PackageManagement from '../packages/PackageManagement';
 import FriendlyBooking from './FriendlyBooking';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -73,6 +76,7 @@ export type FormData = {
 };
 
 type Booking = {
+  website_package_snapshot?: PackageSnapshot | null;
   contract_snapshot?: {custom_quote?: CustomQuote; payment_plan?: {city_deposit?:boolean;full_advance?:boolean;initial:number;half_total:number;half_due_date:string;event_date:string;total:number};booking_options?: {payment_proof?:unknown;payment_method?:string}};
   deleted_at?: string | null;
   id: string;
@@ -1264,6 +1268,10 @@ class AdminPanelRenderBoundary extends React.Component<React.PropsWithChildren, 
 
 function AdminPanel() {
   const [addingClient, setAddingClient] = useState(false);
+  const [packageManagement,setPackageManagement] = useState<'budget' | 'premium' | null>(() => {
+    const section = new URLSearchParams(window.location.search).get('section');
+    return section === 'budget' || section === 'premium' ? section : null;
+  });
   const [showCustomSettings,setShowCustomSettings] = useState(new URLSearchParams(window.location.search).get('section')==='settings');
   const [showDiscussions,setShowDiscussions] = useState(new URLSearchParams(window.location.search).get('section')==='discussions');
   const [showChatbot,setShowChatbot] = useState(new URLSearchParams(window.location.search).get('section')==='chat');
@@ -1587,19 +1595,22 @@ function AdminPanel() {
       <div className="mx-auto max-w-[1500px] px-4 pt-4">
         <nav aria-label="অ্যাডমিন বিভাগ" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {([
-            {id:'clients',title:'ক্লায়েন্ট ও হিসাব',hint:'বুকিং, জমা ও খরচ',active:!showCustomSettings&&!showDiscussions&&!showChatbot&&!showTeam&&!showSpin&&!showFinance},
+            {id:'clients',title:'ক্লায়েন্ট ও হিসাব',hint:'বুকিং, জমা ও খরচ',active:!showCustomSettings&&!showDiscussions&&!showChatbot&&!showTeam&&!showSpin&&!showFinance&&!showMembership&&!packageManagement},
             {id:'finance',title:'হিসাব ও বুকিং কন্ট্রোল',hint:'মাস/বছর, বাকি ও খরচ',active:showFinance},
             {id:'membership',title:'Membership Payment',hint:'bKash TrxID যাচাই ও কার্ড অনুমোদন',active:showMembership},
+            {id:'budget',title:'Friendly Budget Packages',hint:'Manage homepage packages',active:packageManagement==='budget'},
+            {id:'premium',title:'Premium Storytelling Packages',hint:'Manage categories and tiers',active:packageManagement==='premium'},
             {id:'settings',title:'বুকিং ও ডিসকাউন্ট',hint:'রেট, ছাড় ও পেমেন্ট',active:showCustomSettings},
             {id:'discussions',title:'আলোচনার অনুরোধ',hint:'গ্রাহকের সঙ্গে যোগাযোগ',active:showDiscussions},
             {id:'chat',title:'চ্যাটের উত্তর',hint:'অটো-রিপ্লাই নিয়ন্ত্রণ',active:showChatbot},
             {id:'team',title:'ওয়েবসাইট টিম',hint:'সদস্য, ছবি ও পোর্টফোলিও',active:showTeam},
             {id:'spin',title:'Spin & Win',hint:'পয়েন্ট, বুকিং ও পুরস্কার',active:showSpin},
-          ]).map(item=><button key={item.id} type="button" aria-pressed={item.active} onClick={()=>{setShowCustomSettings(item.id==='settings');setShowDiscussions(item.id==='discussions');setShowChatbot(item.id==='chat');setShowTeam(item.id==='team');setShowSpin(item.id==='spin');setShowFinance(item.id==='finance');setShowMembership(item.id==='membership');const url=new URL(window.location.href);url.searchParams.set('section',item.id);window.history.replaceState(null,'',url);}} className={'min-h-20 rounded-2xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 '+(item.active?'border-emerald-800 bg-[#193e32] text-white':'border-stone-200 bg-white text-stone-900')}><strong className="block text-sm">{item.title}</strong><small className={'mt-1 block text-xs '+(item.active?'text-emerald-100':'text-stone-500')}>{item.hint}</small></button>)}
+          ]).map(item=><button key={item.id} type="button" aria-pressed={item.active} onClick={()=>{setPackageManagement(item.id==='budget'||item.id==='premium'?item.id:null);setShowCustomSettings(item.id==='settings');setShowDiscussions(item.id==='discussions');setShowChatbot(item.id==='chat');setShowTeam(item.id==='team');setShowSpin(item.id==='spin');setShowFinance(item.id==='finance');setShowMembership(item.id==='membership');const url=new URL(window.location.href);url.searchParams.set('section',item.id);window.history.replaceState(null,'',url);}} className={'min-h-20 rounded-2xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 '+(item.active?'border-emerald-800 bg-[#193e32] text-white':'border-stone-200 bg-white text-stone-900')}><strong className="block text-sm">{item.title}</strong><small className={'mt-1 block text-xs '+(item.active?'text-emerald-100':'text-stone-500')}>{item.hint}</small></button>)}
         </nav>
         <details className="mt-3 rounded-xl border border-stone-200 bg-white px-3"><summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">আরও টুলস · CSV, রিফ্রেশ ও সাইন আউট</summary><div className="flex flex-wrap gap-2 pb-3"><button type="button" onClick={exportCsv} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 px-3 text-sm font-bold"><Download className="h-4 w-4"/>CSV ডাউনলোড</button><button type="button" onClick={()=>void load()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 px-3 text-sm font-bold disabled:opacity-50"><RefreshCw className={'h-4 w-4 '+(loading?'animate-spin':'')}/>রিফ্রেশ</button><button type="button" onClick={signOut} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-stone-900 px-3 text-sm font-bold text-white"><LogOut className="h-4 w-4"/>সাইন আউট</button></div></details>
       </div>
       <details className="mx-auto mt-3 max-w-[1500px] px-4"><summary className="min-h-11 cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm font-bold">এই ফোনের নোটিফিকেশন সেটিংস</summary><AdminPushNotifications token={token}/></details>
+      {packageManagement && <PackageManagement key={packageManagement} token={token} collection={packageManagement}/>}
       {showCustomSettings && <div className="px-4 py-5"><CustomPackageAdmin token={token}/></div>}
       {showDiscussions && <div className="px-4 py-5"><BookingDiscussionAdmin token={token}/></div>}
       {showChatbot && <div className="px-4 py-5"><ChatbotAdmin token={token}/></div>}
@@ -1607,7 +1618,7 @@ function AdminPanel() {
       {showSpin && <SpinResultAdmin adminToken={token}/>}
       {showFinance && <BookingFinanceManager token={token} bookings={bookings} payments={payments} costs={costs} events={events} onChanged={load}/>}
       {showMembership && <div className="px-4 py-5"><WeddingMembershipAdmin token={token}/></div>}
-      <div hidden={showCustomSettings||showDiscussions||showChatbot||showTeam||showSpin||showFinance||showMembership}>
+      <div hidden={showCustomSettings||showDiscussions||showChatbot||showTeam||showSpin||showFinance||showMembership||!!packageManagement}>
       {!showTrash && <BookingPaymentInbox token={token} bookings={activePaymentBookings} onChanged={load} />}
       <div className="mx-auto grid max-w-[1500px] gap-4 px-4 py-5 xl:grid-cols-[1.1fr_1fr]">
         <section className="min-w-0 rounded-3xl bg-white shadow-sm">
@@ -1928,6 +1939,7 @@ function BookingDetail(props: {
       <section hidden={detailSection !== 'overview'} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 className="font-black">হিসাবের বিস্তারিত</h3>{booking.contract_snapshot?.payment_plan && <div className="mt-3 rounded-xl border p-3 text-sm"><b>সম্মত পেমেন্টের সময়সূচি</b><p>ক্লায়েন্টের নির্বাচিত মাধ্যম: {booking.contract_snapshot.booking_options?.payment_method||'দেওয়া হয়নি'}</p><p>প্রাথমিক অগ্রিম: {money(booking.contract_snapshot.payment_plan.initial)}</p><p>{booking.contract_snapshot.payment_plan.half_due_date}{booking.contract_snapshot.payment_plan.city_deposit?' শুটের দিন পর্যন্ত প্রি-বুকিং অগ্রিম: ':booking.contract_snapshot.payment_plan.full_advance?' সম্পূর্ণ অগ্রিম: ':'-এর মধ্যে মোট ৫০%: '}{money(booking.contract_snapshot.payment_plan.half_total)}</p><p>{booking.contract_snapshot.payment_plan.full_advance?'পুরো বিল অগ্রিম, শুটের দিন: ':'ইভেন্টের দিনে বাকি বিল: '}{booking.contract_snapshot.payment_plan.event_date}</p></div>}
         {booking.contract_snapshot?.custom_quote && <div className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm"><b>কাস্টম প্যাকেজ · রেট সংস্করণ {booking.contract_snapshot.custom_quote.revision}</b>{(Array.isArray(booking.contract_snapshot.custom_quote.lines)?booking.contract_snapshot.custom_quote.lines:[]).map((line,i)=><p key={i}>{line.event_name} · {line.minutes/60} ঘণ্টা: {money(line.amount)}</p>)}<p>ট্রাভেল: {money(booking.contract_snapshot.custom_quote.travel)}</p>{booking.contract_snapshot.custom_quote.needs_review&&<p className="font-bold text-amber-800">চার ঘণ্টার কম বুকিং: লোকেশন ও ব্যতিক্রমের অনুমোদন যাচাই করুন।</p>}</div>}
+        {booking.website_package_snapshot && <BookingPackageSnapshot snapshot={booking.website_package_snapshot}/>}
         <dl className="mt-4 space-y-3 text-sm">
           {[
             ['প্যাকেজের দাম',Number(booking.package_amount || 0)],

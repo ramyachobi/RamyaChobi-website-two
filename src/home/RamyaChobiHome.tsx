@@ -1,5 +1,6 @@
+import { BudgetPackages } from '../packages/PackageCollections';
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowRight,BookOpenCheck,CalendarDays,Camera,Check,ChevronRight,Download,Film,FolderHeart,Home,Images,Menu,ShieldCheck,Star,TicketCheck,X} from 'lucide-react';
+import {ArrowRight,BookOpenCheck,CalendarDays,Camera,Check,ChevronRight,Download,Facebook,Film,FolderHeart,Home,Images,Instagram,Menu,ShieldCheck,Star,TicketCheck,X,Youtube} from 'lucide-react';
 import {getPublicPortfolioPosts} from '../services/portfolioService';
 import {getApprovedClientReviews,type ClientReview} from '../services/reviewService';
 import FacebookReviews from './FacebookReviews';
@@ -8,6 +9,11 @@ type Work={image:string;title:string;category:string;caption:string};
 const adminHref='/delivery-admin';
 const invitationAdminHref='/invitation-admin';
 const links=[{label:'হোম',href:'/#home',icon:Home},{label:'সহজ বুকিং',href:'/booking',icon:CalendarDays},{label:'প্যাকেজ ও বাজেট',href:'/packages',icon:BookOpenCheck},{label:'আমাদের কাজ',href:'/portfolio',icon:Images},{label:'ছবির গ্যালারি',href:'/client-gallery',icon:FolderHeart},{label:'ফাইনাল ছবি ডাউনলোড',href:'/delivery',icon:Download},{label:'মুখ দিয়ে ছবি খুঁজুন',href:'/face-search',icon:Camera},{label:'আমাদের সেবা',href:'/#services',icon:Film},{label:'রম্যছবি সম্পর্কে',href:'/about',icon:BookOpenCheck},{label:'ক্লায়েন্টের মতামত',href:'/#reviews',icon:Star},{label:'Spin & Win',href:'/spin-result',icon:TicketCheck},{label:'যোগাযোগ / আলোচনা',href:'/#contact',icon:CalendarDays}];
+const socialLinks = [
+  { name: 'Facebook', href: 'https://www.facebook.com/RamyaChobi/', icon: Facebook },
+  { name: 'Instagram', href: 'https://www.instagram.com/romochobi/', icon: Instagram },
+  { name: 'YouTube', href: 'https://www.youtube.com/watch?v=4v8jB1rNKG4', icon: Youtube },
+];
 const focus='focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700';
 export default function RamyaChobiHome(){
  const [work,setWork]=useState<Work[]>([]),[heroSlides,setHeroSlides]=useState<Work[]>([]),[heroIndex,setHeroIndex]=useState(0),[heroPaused,setHeroPaused]=useState(false),[reviews,setReviews]=useState<ClientReview[]>([]),[loading,setLoading]=useState(true),[more,setMore]=useState(false);
@@ -28,8 +34,16 @@ export default function RamyaChobiHome(){
  <section id="reviews" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12"><h2 className="text-2xl font-bold">ক্লায়েন্টের অভিজ্ঞতা</h2>{reviews.length>0&&<><div className="mt-5 grid gap-3 md:grid-cols-2">{reviews.slice(0,more?reviews.length:2).map(review=><article key={review.id} className="rounded-2xl border border-[#19382e]/10 bg-white p-4"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold">{review.client_name}</h3><span aria-label={review.rating+' out of 5'} className="text-sm tracking-wider text-[#9c762e]">{'★'.repeat(review.rating)}</span></div><p className="mt-3 text-sm leading-7 text-stone-600">{review.review_text}</p><p className="mt-3 text-xs text-stone-400">{review.event_name||review.review_type}</p></article>)}</div>{reviews.length>2&&<button type="button" aria-expanded={more} onClick={()=>setMore(!more)} className={'mt-3 min-h-11 rounded-xl border border-stone-300 px-4 text-sm font-semibold '+focus}>{more?'কম দেখুন':'আরও অভিজ্ঞতা পড়ুন'}</button>}</>}</section>
  <section aria-label="Facebook Reviews" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12"><div className="mx-auto max-w-3xl"><FacebookReviews/></div></section>
  <section id="contact" className="bg-[#193e32] text-white"><div className="mx-auto flex max-w-3xl flex-col items-center gap-4 px-4 py-8 text-center sm:px-6 md:py-12"><div><h2 className="text-2xl font-bold">আগে কথা বলতে চান?</h2><p className="mt-2 text-sm leading-7 text-white/70">তারিখ বা প্যাকেজ নিয়ে প্রশ্ন থাকলে আলোচনার অনুরোধ দিন। সিদ্ধান্ত নিতে অফিস সাহায্য করবে।</p></div><div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:justify-center"><a href="/booking" className={'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#efe4b8] px-5 py-3 text-sm font-bold text-[#193e32] sm:w-auto '+focus}>বুকিং / আলোচনা<ArrowRight className="h-4 w-4"/></a><a href="/about" className={'flex min-h-12 w-full items-center justify-center rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold sm:w-auto '+focus}>আমাদের সম্পর্কে</a></div></div></section>
+ <BudgetPackages />
  </main>
- <footer className="mx-auto max-w-6xl px-4 py-6 sm:px-6"><div className="flex flex-wrap items-center justify-between gap-4"><a href="/" className="text-lg font-bold">রম্যছবি</a><div className="flex flex-wrap gap-x-5 gap-y-3 text-xs text-stone-500"><a className={focus} href="/privacy.html">গোপনীয়তা</a><a className={focus} href="/data-deletion.html">ডেটা মুছুন</a><a className={focus} href={adminHref}>অ্যাডমিন প্যানেল</a><a className={focus} href={invitationAdminHref}>ইনভিটেশন অ্যাডমিন</a></div></div><p className="mt-4 text-[11px] text-stone-400">© {new Date().getFullYear()} RamyaChobi · Photography & Cinematography</p></footer>
+ <footer className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+ <nav aria-label="RamyaChobi social media" className="mb-6 flex justify-center gap-3">
+  {socialLinks.map(({ name, href, icon: Icon }) => <a key={name} aria-label={'RamyaChobi on ' + name}
+    href={href} target="_blank" rel="noopener noreferrer"
+    className={'flex h-11 w-11 items-center justify-center rounded-full border border-pink-300 bg-[#181120] text-pink-200 transition-colors hover:bg-pink-800 hover:text-white ' + focus}>
+    <Icon size={21} aria-hidden="true" />
+  </a>)}
+ </nav><div className="flex flex-wrap items-center justify-between gap-4"><a href="/" className="text-lg font-bold">রম্যছবি</a><div className="flex flex-wrap gap-x-5 gap-y-3 text-xs text-stone-500"><a className={focus} href="/privacy.html">গোপনীয়তা</a><a className={focus} href="/data-deletion.html">ডেটা মুছুন</a><a className={focus} href={adminHref}>অ্যাডমিন প্যানেল</a><a className={focus} href={invitationAdminHref}>ইনভিটেশন অ্যাডমিন</a></div></div><p className="mt-4 text-[11px] text-stone-400">© {new Date().getFullYear()} RamyaChobi · Photography & Cinematography</p></footer>
  <nav aria-label="মোবাইলে দ্রুত নেভিগেশন" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#19382e]/10 bg-[#f8f6ef]/95 px-2 pt-2 backdrop-blur-md md:hidden" style={{paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>{[{title:'হোম',href:'/#home',icon:Home},{title:'প্যাকেজ',href:'/packages',icon:BookOpenCheck},{title:'বুকিং',href:'/booking',icon:CalendarDays},{title:'নিজের ছবি',href:'/client-gallery',icon:FolderHeart}].map(({title,href,icon:Icon})=><a key={title} href={href} aria-current={title==='হোম'?'page':undefined} className={'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold '+(title==='বুকিং'?'bg-[#193e32] text-white':'text-[#19382e]')+' '+focus}><Icon className="h-5 w-5"/>{title}</a>)}</nav>
  </div>
 }

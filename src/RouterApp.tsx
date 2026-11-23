@@ -7,6 +7,7 @@ import RamyaChobiDelivery from "./delivery/RamyaChobiDelivery";
 import RamyaChobiDeliveryAdmin from "./delivery/RamyaChobiDeliveryAdmin";
 import RamyaChobiHome from "./home/RamyaChobiHome";
 import RamyaChobiEntry from "./home/RamyaChobiEntry";
+import { PremiumPackages } from "./packages/PackageCollections";
 import RamyaChobiPackages from "./home/RamyaChobiPackages";
 import RamyaChobiAbout from "./home/RamyaChobiAbout";
 import ClientAccessPage from "./home/ClientAccessPage";
@@ -74,7 +75,8 @@ export default function RouterApp() {
   if (path === "/") return <RamyaChobiEntry />;
   if (path === "/spin-result") return <SpinResultSubmission />;
   if (path === "/about") return (<RamyaChobiAbout />);
-  if (path === "/packages") return (<RamyaChobiPackages />);
+  if (path === "/packages" || path === "/packages/") return <PremiumPackages />;
+  if (path === "/packages/legacy") return <RamyaChobiPackages />;
   if (path === "/wedding-membership") return <WeddingMembershipPage />;
   if (path === "/portfolio") return (<PortfolioPage />);
   if (path === "/stories" || path === "/blog") return (<PortfolioPage featuredOnly={false} />);
