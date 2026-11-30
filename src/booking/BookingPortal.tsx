@@ -1266,6 +1266,76 @@ class AdminPanelRenderBoundary extends React.Component<React.PropsWithChildren, 
   }
 }
 
+function QuickClientForm({token,onCancel,onSaved}: {token:string; onCancel:()=>void; onSaved:(id:string)=>Promise<void>}) {
+  const requestId = useRef<string | null>(null);
+  const saving = useRef(false);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    const fields = new window.FormData(event.currentTarget);
+    const total = Number(fields.get('total'));
+    const paid = Number(fields.get('paid'));
+    if (paid > total) {
+      setError('জমা মোট টাকার চেয়ে বেশি হতে পারবে না।');
+      return;
+    }
+    saving.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      requestId.current ??= crypto.randomUUID();
+      const result = await db.rpc('booking_admin_quick_create', {
+        p_token: token,
+        p_id: requestId.current,
+        p_name: String(fields.get('name') || '').trim(),
+        p_phone: fields.get('phone'),
+        p_event: String(fields.get('event') || '').trim(),
+        p_date: fields.get('date'),
+        p_total: total,
+        p_paid: paid,
+        p_note: fields.get('note'),
+      });
+      if (result.error) throw result.error;
+      await onSaved(result.data);
+    } catch (failure) {
+      const code = (failure as {code?:string} | null)?.code;
+      const messages: Record<string,string> = {
+        '28000': 'সেশন শেষ হয়েছে। আবার লগইন করুন।',
+        '22023': 'নাম, ইভেন্ট, তারিখ ও টাকার পরিমাণ যাচাই করুন।',
+      };
+      setError(messages[code || ''] || 'বুকিং সেভ করা যায়নি। আবার চেষ্টা করুন।');
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f8f6ef] px-4 py-8 text-slate-900">
+      <form onSubmit={save} className="mx-auto max-w-xl rounded-2xl border border-stone-200 bg-white p-5 sm:p-7">
+        <button type="button" disabled={busy} onClick={onCancel} className="mb-4 text-sm font-semibold text-emerald-800">← ক্লায়েন্ট তালিকায় ফিরুন</button>
+        <h1 className="mb-5 text-2xl font-bold">নতুন ক্লায়েন্ট যোগ করুন</h1>
+        <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm font-semibold">ক্লায়েন্টের নাম<input name="name" required maxLength={150} className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold">ফোন (ঐচ্ছিক)<input name="phone" type="tel" maxLength={30} className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold">তারিখ<input name="date" type="date" required className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold">ইভেন্ট<input name="event" required maxLength={150} className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold">মোট টাকা (৳)<input name="total" type="number" min="0" max="999999999.99" step="0.01" required className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold">জমা (৳)<input name="paid" type="number" min="0" max="999999999.99" step="0.01" defaultValue="0" className={inputClass} /></label>
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">নোট (ঐচ্ছিক)<textarea name="note" rows={3} maxLength={8000} className={inputClass} /></label>
+        </fieldset>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={busy} className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-3 font-bold text-white disabled:opacity-60">
+          {busy ? 'সেভ হচ্ছে…' : 'বুকিং সেভ করুন'}
+        </button>
+      </form>
+    </main>
+  );
+}
+
 function AdminPanel() {
   const [addingClient, setAddingClient] = useState(false);
   const [packageManagement,setPackageManagement] = useState<'budget' | 'premium' | null>(() => {
@@ -1575,10 +1645,10 @@ function AdminPanel() {
   }
 
   if (addingClient) {
-    return <ClientForm onCancel={() => setAddingClient(false)} onSaved={async saved => {
+    return <QuickClientForm token={token} onCancel={() => setAddingClient(false)} onSaved={async id => {
       setShowTrash(false);
       setSearch("");
-      await load(undefined, saved.id);
+      await load(undefined, id);
       setAddingClient(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }} />;
