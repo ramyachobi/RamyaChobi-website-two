@@ -224,7 +224,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
 
   // Batch Multiple Selection Mode
-  const [isBatchMode, setIsBatchMode] = useState(false);
+  const [isBatchMode, setIsBatchMode] = useState(true);
   const lastClickedIndexRef = useRef<number | null>(null);
 
   // Lightbox State
@@ -1060,6 +1060,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
 
   // Open High-Resolution ZIP Request Modal
   const handleOpenZipModal = () => {
+    if (!gallery?.allowDownloads || gallery.status !== 'submitted') return;
     setZipEmailInput(gallery?.customerEmail || gallery?.zipRequestEmail || clientSession?.customerName || '');
     setZipPhoneInput(gallery?.customerPhone || gallery?.zipRequestPhone || clientSession?.customerPhone || '');
     setZipNotesInput(gallery?.zipRequestNotes || '');
@@ -1069,7 +1070,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
   // Submit High-Resolution ZIP Request to Admin
   const handleRequestZipSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!gallery) return;
+    if (!gallery?.allowDownloads || gallery.status !== 'submitted') return;
 
     if (selectedIds.size === 0) {
       setSelectionNotice('Please select at least 1 photo before requesting a High-Res ZIP archive.');
@@ -1116,6 +1117,8 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
 
   // Trigger Cloud Function to bundle selected photos into a single ZIP archive download
   const handleTriggerCloudArchive = async () => {
+    if (!gallery?.allowDownloads || gallery.status !== 'submitted') return;
+    if (gallery.watermarkEnabled && !gallery.allowOriginalDownloads) return;
     if (!gallery || selectedIds.size === 0) {
       setSelectionNotice('Please select at least 1 photo to create an archive.');
       setTimeout(() => setSelectionNotice(null), 3000);
@@ -1597,10 +1600,10 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
 
   // Download individual photo
   const handleDownloadPhoto = async (photo: CustomerGalleryPhoto) => {
-    if (!gallery?.allowDownloads) return;
+    if (!gallery?.allowDownloads || gallery.status !== 'submitted') return;
     if (!gallery.watermarkEnabled || gallery.allowOriginalDownloads) {
       try {
-        await downloadOriginalPhoto(photo);
+        await downloadOriginalPhoto(photo, undefined, undefined, gallery.id);
       } catch (error: any) {
         setSelectionNotice(error?.message || 'Original download failed. The preview was not downloaded.');
       }
@@ -1856,7 +1859,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
                     <span>Submitted</span>
                   </span>
                 )}
-                {gallery.zipRequested && (
+                {gallery.allowDownloads && gallery.status === 'submitted' && gallery.zipRequested && (
                   <button
                     type="button"
                     onClick={handleOpenZipModal}
@@ -2038,7 +2041,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
               </button>
 
               {/* Cloud Function ZIP Archive Trigger or Direct Download */}
-              {(archiveResult?.downloadUrl || gallery.zipDownloadUrl) ? (
+              {!gallery.allowDownloads || gallery.status !== 'submitted' || (gallery.watermarkEnabled && !gallery.allowOriginalDownloads) ? null : (archiveResult?.downloadUrl || gallery.zipDownloadUrl) ? (
                 <a
                   href={archiveResult?.downloadUrl || gallery.zipDownloadUrl}
                   download={archiveResult?.fileName || `${gallery.customerName.replace(/\s+/g, '_')}_Selections.zip`}
@@ -2672,7 +2675,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
             </button>
 
             {/* Download Ready ZIP or Archive ZIP button */}
-            {(archiveResult?.downloadUrl || gallery.zipDownloadUrl) ? (
+            {!gallery.allowDownloads || gallery.status !== 'submitted' || (gallery.watermarkEnabled && !gallery.allowOriginalDownloads) ? null : (archiveResult?.downloadUrl || gallery.zipDownloadUrl) ? (
               <a
                 href={archiveResult?.downloadUrl || gallery.zipDownloadUrl}
                 download={archiveResult?.fileName || `${gallery.customerName.replace(/\s+/g, '_')}_Selections.zip`}
@@ -2742,7 +2745,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              {gallery.allowDownloads && (
+              {gallery.allowDownloads && gallery.status === 'submitted' && (
                 <button
                   onClick={() => handleDownloadPhoto(lightboxPhoto)}
                   className="p-2 rounded-xl bg-stone-900 border border-stone-800 text-stone-300 hover:text-stone-100 transition"
@@ -2960,6 +2963,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
             </div>
 
             {/* Instant ZIP Download / Cloud Function Archive Option in Success Modal */}
+            {gallery.allowDownloads && gallery.status === 'submitted' && (!gallery.watermarkEnabled || gallery.allowOriginalDownloads) && (
             <div className="p-4 rounded-2xl bg-stone-950/90 border border-purple-500/40 text-left space-y-3 mt-3 shadow-lg">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-stone-100 flex items-center gap-2">
@@ -3037,6 +3041,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
       )}
@@ -3342,7 +3347,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
       )}
 
       {/* High-Resolution ZIP Request Modal */}
-      {showZipModal && gallery && (
+      {showZipModal && gallery?.allowDownloads && gallery.status === 'submitted' && (
         <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-stone-900 border border-stone-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
@@ -3379,7 +3384,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
             </div>
 
             {/* Existing ZIP Status if already requested */}
-            {gallery.zipRequested && (
+            {gallery.allowDownloads && gallery.status === 'submitted' && gallery.zipRequested && (
               <div
                 className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
                   gallery.zipRequestStatus === 'ready' && gallery.zipDownloadUrl
@@ -3698,7 +3703,7 @@ export const CustomerGalleryView: React.FC<CustomerGalleryViewProps> = ({
       )}
 
       {/* Cloud Function ZIP Archive Progress & Download Modal */}
-      {showArchiveModal && gallery && (
+      {showArchiveModal && gallery?.allowDownloads && gallery.status === 'submitted' && (
         <div className="fixed inset-0 z-50 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-stone-900 border border-stone-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 animate-in fade-in zoom-in-95 text-center">
             {/* Icon Header */}

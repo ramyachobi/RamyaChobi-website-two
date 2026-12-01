@@ -150,7 +150,7 @@ export const CreateCustomerGalleryModal: React.FC<CreateCustomerGalleryModalProp
 
       const nowIso = new Date().toISOString();
       const parsedMax = parseInt(maxSelections, 10);
-      const maxVal = 0;
+      const maxVal = Number.isSafeInteger(parsedMax) && parsedMax > 0 ? parsedMax : 0;
 
       const newGallery: CustomerGallery = {
         id: 'cg_' + Math.random().toString(36).substring(2, 9),
