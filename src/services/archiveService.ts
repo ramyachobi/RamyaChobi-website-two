@@ -10,7 +10,7 @@ export interface ArchiveResult { success: boolean; downloadUrl: string; fileName
  * thumbnail, preview, placeholder or re-encoded image.
  */
 export async function archiveSelectedPhotos(
-  _projectId: string,
+  projectId: string,
   _galleryName: string,
   selectedPhotos: CustomerGalleryPhoto[],
   onProgress?: (progress: ArchiveProgress) => void
@@ -20,7 +20,7 @@ export async function archiveSelectedPhotos(
     onProgress?.({ current: 0, total, percent: 0, currentFileName: '', statusText: 'Preparing original ZIP...' });
     await downloadOriginalZip(selectedPhotos, undefined, (progress) => {
       onProgress?.({ current: total, total, percent: progress.percent || 0, currentFileName: '', statusText: progress.status });
-    });
+    }, projectId);
     onProgress?.({ current: total, total, percent: 100, currentFileName: 'ramyachobi-originals.zip', statusText: 'Original ZIP ready.' });
     return { success: true, downloadUrl: '', fileName: 'ramyachobi-originals.zip', sizeFormatted: 'streamed', totalPhotos: total };
   } catch (error: any) {

@@ -53,7 +53,7 @@ export const EditCustomerGalleryModal: React.FC<EditCustomerGalleryModalProps> =
     setError(null);
     try {
       const parsedMax = parseInt(maxSelections, 10);
-      const maxVal = !isNaN(parsedMax) && parsedMax > 0 ? parsedMax : 100;
+      const maxVal = Number.isSafeInteger(parsedMax) && parsedMax > 0 ? parsedMax : 0;
 
       const updated: CustomerGallery = {
         ...gallery,

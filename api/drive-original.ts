@@ -1,3 +1,5 @@
+import { authorizeDriveDownload } from './_lib/galleryDownload.js';
+
 type VercelRequest = any;
 type VercelResponse = any;
 
@@ -12,7 +14,7 @@ function json(res: VercelResponse, status: number, message: string) {
 }
 
 async function getDriveResponse(fileId: string, token?: string): Promise<Response> {
-  const auth = token || process.env.GOOGLE_DRIVE_ACCESS_TOKEN || '';
+  const auth = token || '';
   if (auth) {
     return fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
       headers: { Authorization: `Bearer ${auth}` },
@@ -38,7 +40,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!fileId || !/^[A-Za-z0-9_-]{10,}$/.test(fileId)) return json(res, 400, 'A valid Google Drive file ID is required.');
 
   try {
-    const upstream = await getDriveResponse(fileId, String(req.headers['x-google-drive-token'] || ''));
+    const access = await authorizeDriveDownload(req.headers, req.query.galleryId, [fileId]);
+    if (!access.allowed) return json(res, 403, 'Photo download is not authorized.');
+    const upstream = await getDriveResponse(fileId, access.driveToken);
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => '');
       return json(res, upstream.status || 502, `Original file could not be read from Google Drive. ${detail.slice(0, 240)}`);
