@@ -84,8 +84,14 @@ export default function RamyaChatWidget() {
     }
   }
 
-  return <div className="ramya-chat-widget-dock">
-    {!open&&showHint&&<aside className="ramya-chat-hint" aria-label="চ্যাট সহায়তার পরামর্শ"><p>প্যাকেজ বা বাজেট বুঝতে সাহায্য লাগবে?</p><button type="button" onClick={dismissHint} aria-label="সহায়তার বার্তা বন্ধ করুন">×</button></aside>}
+  const path = window.location.pathname;
+  const isAdmin = /^\/(?:admin|booking\/admin|delivery-admin|invitation-admin|photo-selection|studio)(?:\/|$)/.test(path);
+  const compact = /^\/(?:gallery|select|albums?|client-gallery|face-search|delivery|booking|invite)(?:\/|$)/.test(path);
+
+  if (isAdmin) return null;
+
+  return <div className="ramya-chat-widget-dock" style={compact ? { bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' } : undefined}>
+    {!compact&&!open&&showHint&&<aside className="ramya-chat-hint" aria-label="চ্যাট সহায়তার পরামর্শ"><p>প্যাকেজ বা বাজেট বুঝতে সাহায্য লাগবে?</p><button type="button" onClick={dismissHint} aria-label="সহায়তার বার্তা বন্ধ করুন">×</button></aside>}
     {open && <section id="ramya-chat-panel" className="ramya-chat-panel" aria-label="রম্যছবি চ্যাট সহায়তা" style={{ width: 'min(370px, calc(100vw - 32px))', height: 'min(540px, calc(100dvh - 100px))', background: '#fff', color: '#172033', borderRadius: 18, boxShadow: '0 12px 48px #0003', display: 'flex', flexDirection: 'column', overflow: 'hidden', marginBottom: 12 }}>
       <header style={{ padding: 14, background: '#193e32', color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
         <span aria-hidden="true">📸</span><span style={{ flex: 1 }}>রম্যছবি চ্যাট সহায়তা<small style={{ display: 'block', fontSize: 11, fontWeight: 400, opacity: .8 }}>স্বয়ংক্রিয় উত্তর · বাংলা / English</small></span>
@@ -112,6 +118,6 @@ export default function RamyaChatWidget() {
         <button type="submit" disabled={busy || !input.trim()} style={{ background: '#193e32', color: '#fff', border: 0, borderRadius: 8, padding: '0 12px', fontWeight: 700 }}>পাঠান</button>
       </form>
     </section>}
-    <button type="button" onClick={() => {dismissHint();setOpen(previous => !previous)}} aria-controls="ramya-chat-panel" aria-expanded={open} style={{ background: '#193e32', color: 'white', border: 0, borderRadius: 32, padding: '14px 19px', minHeight: 48, boxShadow: '0 4px 16px #0003', cursor: 'pointer', fontWeight: 700 }}>💬 {open ? 'বন্ধ করুন' : 'প্রশ্ন আছে? বলুন'}</button>
+    <button type="button" onClick={() => {dismissHint();setOpen(previous => !previous)}} aria-controls="ramya-chat-panel" aria-expanded={open} aria-label={open ? 'চ্যাট বন্ধ করুন' : 'চ্যাট সহায়তা'} style={{ background: '#193e32', color: 'white', border: 0, borderRadius: 32, padding: compact ? 0 : '14px 19px', width: compact ? 44 : undefined, minHeight: compact ? 44 : 48, boxShadow: '0 4px 16px #0003', cursor: 'pointer', fontWeight: 700 }}>{compact ? (open ? '×' : '💬') : (open ? '💬 বন্ধ করুন' : '💬 প্রশ্ন আছে? বলুন')}</button>
   </div>;
 }
