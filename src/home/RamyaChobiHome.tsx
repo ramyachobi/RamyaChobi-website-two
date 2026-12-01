@@ -61,7 +61,7 @@ function PortfolioCollage({ photos }: { photos: Work[] }) {
                         tabIndex={copy === 0 && index < photos.length ? 0 : -1}
                         aria-label={photo.title + ' বড় করে দেখুন'}
                         className={`h-24 shrink-0 overflow-hidden rounded-lg bg-stone-200 sm:h-32 ${(index + row) % 3 === 0 ? 'w-40 sm:w-52' : 'w-24 sm:w-36'} ${focus}`}>
-                        <img src={photo.image} alt="" decoding="async" className="h-full w-full object-cover opacity-70 transition-opacity hover:opacity-100" />
+                        <img src={photo.image} alt="" decoding="async" className="h-full w-full object-cover opacity-100" />
                       </button>
                     );
                   })}
