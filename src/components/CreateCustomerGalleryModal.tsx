@@ -247,10 +247,10 @@ export const CreateCustomerGalleryModal: React.FC<CreateCustomerGalleryModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-stone-900 border border-stone-800 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95">
+    <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-stone-900 border border-stone-800 rounded-3xl w-full min-w-0 max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] shadow-2xl overflow-y-auto animate-in fade-in zoom-in-95">
         {/* Header */}
-        <div className="p-6 border-b border-stone-800 flex items-center justify-between">
+        <div className="p-4 sm:p-6 border-b border-stone-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-serif font-bold text-lg">
               RC
@@ -493,13 +493,13 @@ export const CreateCustomerGalleryModal: React.FC<CreateCustomerGalleryModalProp
               </div>
 
               {selectedFolderResult ? (
-                <div className="p-3 rounded-xl bg-stone-900 border border-stone-800 flex items-center justify-between">
+                <div className="p-3 rounded-xl bg-stone-900 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-stone-200">
                       {selectedFolderResult.folder.name}
                     </p>
                     <p className="text-[11px] text-stone-400">
-                      Folder ID: <span className="font-mono">{selectedFolderResult.folder.id}</span>
+                      Folder ID: <span className="font-mono break-all">{selectedFolderResult.folder.id}</span>
                       {selectedFolderResult.includeSubfolders && ' • Recursive Scan (Subfolders Included)'}
                     </p>
                   </div>
@@ -688,7 +688,7 @@ export const CreateCustomerGalleryModal: React.FC<CreateCustomerGalleryModalProp
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-800">
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-stone-800">
               <button
                 type="button"
                 onClick={onClose}
