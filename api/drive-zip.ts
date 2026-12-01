@@ -1,3 +1,5 @@
+import { authorizeDriveDownload } from './_lib/galleryDownload.js';
+
 type VercelRequest = any;
 type VercelResponse = any;
 
@@ -24,7 +26,7 @@ function crc32Chunk(data: Uint8Array, crc = 0xffffffff): number {
 function json(res: VercelResponse, status: number, message: string) { res.status(status).setHeader('content-type', 'application/json').end(JSON.stringify({ error: message })); }
 
 async function fetchOriginal(fileId: string, token?: string): Promise<Response> {
-  const auth = token || process.env.GOOGLE_DRIVE_ACCESS_TOKEN || '';
+  const auth = token || '';
   if (auth) return fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${auth}` } });
   let response = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, { redirect: 'follow' });
   if ((response.headers.get('content-type') || '').includes('text/html')) {
@@ -39,24 +41,28 @@ async function fetchOriginal(fileId: string, token?: string): Promise<Response> 
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return json(res, 405, 'Only POST is supported.');
-  const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+  let body;
+  try { body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); }
+  catch { return json(res, 400, 'Invalid ZIP request.'); }
+  if (!body || typeof body !== 'object') return json(res, 400, 'Invalid ZIP request.');
   const files: ZipFile[] = Array.isArray(body.files) ? body.files : [];
   if (!files.length || files.length > 20000) return json(res, 400, 'No files supplied or file count is too large.');
   const used = new Set<string>();
-  const token = String(req.headers['x-google-drive-token'] || '');
   const entries: CentralEntry[] = [];
   let offset = 0;
   const write = async (value: Buffer) => { if (!res.write(value)) await new Promise<void>((resolve) => res.once('drain', resolve)); offset += value.length; };
 
+  if (files.some(file => typeof file?.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(file.id))) return json(res, 400, 'Invalid Drive file ID in ZIP request.');
   try {
+    const access = await authorizeDriveDownload(req.headers, body.galleryId, files.map(file => file.id));
+    if (!access.allowed) return json(res, 403, 'ZIP download is not authorized.');
     res.status(200).setHeader('content-type', 'application/zip').setHeader('content-disposition', 'attachment; filename="ramyachobi-originals.zip"').setHeader('cache-control', 'private, no-store, max-age=0');
     for (const file of files) {
-      if (!file?.id || !/^[A-Za-z0-9_-]{10,}$/.test(file.id)) throw new Error('Invalid Drive file ID in ZIP request.');
       const name = safeName(file.name || `${file.id}.jpg`, used);
       const nameBuf = Buffer.from(name, 'utf8');
       const localOffset = offset;
       await write(Buffer.concat([u32(0x04034b50), u16(20), u16(0x08), u16(0), u16(0), u16(0), u32(0), u32(0), u32(0), u16(nameBuf.length), u16(0), nameBuf]));
-      const upstream = await fetchOriginal(file.id, token);
+      const upstream = await fetchOriginal(file.id, access.driveToken);
       if (!upstream.ok || !upstream.body) throw new Error(`Original file unavailable: ${name}`);
       const reader = upstream.body.getReader(); let crc = 0xffffffff; let size = 0;
       while (true) { const next = await reader.read(); if (next.done) break; const chunk = Buffer.from(next.value); crc = crc32Chunk(chunk, crc); size += chunk.length; await write(chunk); }
