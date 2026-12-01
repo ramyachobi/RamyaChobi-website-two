@@ -1,3 +1,4 @@
+import { supabase } from './supabase';
 import type { CustomerGalleryPhoto, DrivePhoto } from '../types';
 import { generateDrivePreviewUrl } from './customerGalleryService';
 import { getAccessToken } from './auth';
@@ -54,23 +55,29 @@ export async function downloadPreviewPhoto(photo: CustomerGalleryPhoto | DrivePh
   }
 }
 
-export async function downloadOriginalPhoto(photo: CustomerGalleryPhoto | DrivePhoto, accessToken?: string | null, onProgress?: (progress: DownloadProgress) => void): Promise<void> {
+export async function downloadOriginalPhoto(photo: CustomerGalleryPhoto | DrivePhoto, accessToken?: string | null, onProgress?: (progress: DownloadProgress) => void, galleryId?: string): Promise<void> {
   const id = 'driveFileId' in photo ? photo.driveFileId : photo.id;
   if (!id) throw new Error('This photo has no Google Drive file ID.');
   const token = accessToken || getAccessToken();
-  const url = `/api/drive-original?fileId=${encodeURIComponent(id)}&filename=${encodeURIComponent(filenameFor(photo))}`;
-  const response = await fetch(url, { headers: token ? { 'x-google-drive-token': token } : undefined, cache: 'no-store' });
+  const session = galleryId ? (await supabase.auth.getSession()).data.session : null;
+  const headers: Record<string, string> = token ? { 'x-google-drive-token': token } : {};
+  if (session) headers.Authorization = 'Bearer ' + session.access_token;
+  const url = `/api/drive-original?fileId=${encodeURIComponent(id)}&filename=${encodeURIComponent(filenameFor(photo))}${galleryId ? '&galleryId=' + encodeURIComponent(galleryId) : ''}`;
+  const response = await fetch(url, { headers, cache: 'no-store' });
   const blob = await readResponseBlob(response, onProgress);
   // A successful original endpoint must return a binary file. Never replace it with a preview.
   if (blob.size < 1) throw new Error('Original file was empty. Download stopped.');
   saveBlob(blob, filenameFor(photo));
 }
 
-export async function downloadOriginalZip(photos: Array<CustomerGalleryPhoto | DrivePhoto>, accessToken?: string | null, onProgress?: (progress: DownloadProgress) => void): Promise<void> {
+export async function downloadOriginalZip(photos: Array<CustomerGalleryPhoto | DrivePhoto>, accessToken?: string | null, onProgress?: (progress: DownloadProgress) => void, galleryId?: string): Promise<void> {
   const files = photos.map((photo) => ({ id: 'driveFileId' in photo ? photo.driveFileId : photo.id, name: filenameFor(photo) }));
   if (!files.length) throw new Error('No photos selected.');
   const token = accessToken || getAccessToken();
-  const response = await fetch('/api/drive-zip', { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { 'x-google-drive-token': token } : {}) }, body: JSON.stringify({ files }), cache: 'no-store' });
+  const session = galleryId ? (await supabase.auth.getSession()).data.session : null;
+  const headers: Record<string, string> = token ? { 'x-google-drive-token': token } : {};
+  if (session) headers.Authorization = 'Bearer ' + session.access_token;
+  const response = await fetch('/api/drive-zip', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ files, galleryId }), cache: 'no-store' });
   const blob = await readResponseBlob(response, onProgress);
   if (blob.size < 22) throw new Error('Original ZIP was empty. Download stopped.');
   saveBlob(blob, 'ramyachobi-originals.zip');
