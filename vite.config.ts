@@ -4,7 +4,7 @@ import path from 'path';
 import {readFile, writeFile} from 'node:fs/promises';
 import {defineConfig} from 'vite';
 
-const favicon = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGAAAABgAQMAAADYVuV7AAAABlBMVEX01YwjRTKyLAkTAAAA7UlEQVR42u2TMU7EMBRE3/dGsMUKIqrtCDegpMxRuEl8NB+BG5CSCgVpiwiFHQo7trWwDbTryk+2x/P/2CbKcFzgz/Bh1maYYP592whLvXLMEE6kBWACLFFW8wmUz0kpyEFCWiLcS0hThGvJQYLlp7cxG3LAoPk2akpeCiZ5yYFBEId+FfD499WbILyucNyMY65n2e2nhxXmx6v5rq5nl6E36iZWrfL4/4VVC7TQlJWgM2e2L5/bDM3hrQTsvroug0F/xmipR/B0E9OSwiBJMgkpBW+Sgy5ff2qnjbMGXOwYsAcHmwjP6blcfmMZ3+nDXPNXipOzAAAAAElFTkSuQmCC', 'base64');
+const favicon = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGAAAABgAgMAAACf9p+rAAAACVBMVEX/+OjtSTwlIhgZcS0EAAABa0lEQVR42u2VLW7DMBiGn1qdZBUNFAwaVjnFdoORRYM5yneUwCraIXqKqmgyHymKAipvwI7tJA4cqVrU6Mn7vd+fnU1H+ad4gDsF2/yhhl1bUNRAXwjlAGjWPF6WYADgu2CujnCWpcICHJClh14pUPyznYC6BgwAfZMBF8tAQnYeXFIscJKFqrrwIiZwlYzHPMwsq2bMWabAxTJsaom3C28ae44K79vGkNGxAVASvW0AbtKpnY+g5pFAcDGrquvSRVB1iAfWh3d1PWrspO2XtAkhlOixmL40qEvqixkCMLHwYalw0B3HaeVgoEK147AyYBHQ4yrk5mq6M/Gvz1mGpcLw8xXGmu+uQziBdoVN/IXT0mOAG1zjciWF4vr0flPFU/u8LZ/a0wd7uvI5f/3fu8TxVgQa9otLRqpZGK29ogJUmh2oNje3K+ZpRPN03QowuUkONOcyUPBZ9pA188MaULLW3alk8/gI3yv4AzqdWq4hc/+MAAAAAElFTkSuQmCC', 'base64');
 const faviconLink = '<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">';
 
 export default defineConfig(() => {
