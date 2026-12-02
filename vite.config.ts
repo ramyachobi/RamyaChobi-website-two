@@ -24,14 +24,14 @@ export default defineConfig(() => {
         const introPath = path.join(dir, 'ramyachobi-intro.html');
         const intro = await readFile(introPath, 'utf8');
         const finalScene = 'if(n===3)clearInterval(timer)';
-        if (!intro.includes(finalScene)) throw new Error('Intro final scene handler is missing');
-        await writeFile(introPath, intro
-          .replace('</head>', `${faviconLink}
-</head>`)
+        const needsAutoEntry = intro.includes(finalScene);
+        const brandedIntro = intro.replace('</head>', `${faviconLink}
+</head>`);
+        await writeFile(introPath, needsAutoEntry ? brandedIntro
           .replace('ওয়েবসাইটে প্রবেশ করতে বাটনে চাপুন', 'ওয়েবসাইট খুলছে…')
           .replace(finalScene, 'if(n===3){clearInterval(timer);timer=setTimeout(enter,2500)}')
           .replace('function start(){clearInterval(timer);', 'function start(){clearInterval(timer);clearTimeout(timer);')
-          .replace('function enter(){clearInterval(timer);', 'function enter(){clearInterval(timer);clearTimeout(timer);'));
+          .replace('function enter(){clearInterval(timer);', 'function enter(){clearInterval(timer);clearTimeout(timer);') : brandedIntro);
       },
     }],
     resolve: {
