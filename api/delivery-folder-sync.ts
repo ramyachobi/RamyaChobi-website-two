@@ -65,6 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const adminToken = String(body.adminToken || '').trim();
     const portalId = String(body.portalId || '').trim();
+    const photoEvent = typeof body.photoEvent === 'string' ? body.photoEvent.trim() : '';
     const folderUrl = String(body.folderUrl || '').trim();
     const pageToken = String(body.pageToken || '').trim();
     const requestedType = body.fileType;
@@ -104,7 +105,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let imported = 0;
     for (let start = 0; start < supported.length; start += 5) {
       const batch = supported.slice(start, start + 5);
-      const saved = await Promise.all(batch.map(({ file, sourceIndex, type }) => rpc('delivery_admin_upsert_file', {
+      const saved = await Promise.all(batch.map(({ file, sourceIndex, type }) => rpc(type === 'PHOTO' && photoEvent && !markAsRaw ? 'delivery_admin_upsert_event_photo' : 'delivery_admin_upsert_file', {
+      ...(type === 'PHOTO' && photoEvent && !markAsRaw ? { p_photo_event: photoEvent } : {}),
         p_token: adminToken,
         p_portal_id: portalId,
         p_file_id: existingByDriveId.get(String(file.id)) || null,
