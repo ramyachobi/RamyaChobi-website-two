@@ -4,11 +4,21 @@ import path from 'path';
 import {readFile, writeFile} from 'node:fs/promises';
 import {defineConfig} from 'vite';
 
+const favicon = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGAAAABgAQMAAADYVuV7AAAABlBMVEX01YwjRTKyLAkTAAAA7UlEQVR42u2TMU7EMBRE3/dGsMUKIqrtCDegpMxRuEl8NB+BG5CSCgVpiwiFHQo7trWwDbTryk+2x/P/2CbKcFzgz/Bh1maYYP592whLvXLMEE6kBWACLFFW8wmUz0kpyEFCWiLcS0hThGvJQYLlp7cxG3LAoPk2akpeCiZ5yYFBEId+FfD499WbILyucNyMY65n2e2nhxXmx6v5rq5nl6E36iZWrfL4/4VVC7TQlJWgM2e2L5/bDM3hrQTsvroug0F/xmipR/B0E9OSwiBJMgkpBW+Sgy5ff2qnjbMGXOwYsAcHmwjP6blcfmMZ3+nDXPNXipOzAAAAAElFTkSuQmCC', 'base64');
+const faviconLink = '<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">';
+
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss(), {
       name: 'ramyachobi-intro-auto-enter',
       apply: 'build',
+      transformIndexHtml(html) {
+        return html.replace('</head>', `  ${faviconLink}
+  </head>`);
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'favicon.png', source: favicon });
+      },
       async writeBundle({dir}) {
         if (!dir) return;
         const introPath = path.join(dir, 'ramyachobi-intro.html');
@@ -16,6 +26,8 @@ export default defineConfig(() => {
         const finalScene = 'if(n===3)clearInterval(timer)';
         if (!intro.includes(finalScene)) throw new Error('Intro final scene handler is missing');
         await writeFile(introPath, intro
+          .replace('</head>', `${faviconLink}
+</head>`)
           .replace('ওয়েবসাইটে প্রবেশ করতে বাটনে চাপুন', 'ওয়েবসাইট খুলছে…')
           .replace(finalScene, 'if(n===3){clearInterval(timer);timer=setTimeout(enter,2500)}')
           .replace('function start(){clearInterval(timer);', 'function start(){clearInterval(timer);clearTimeout(timer);')
