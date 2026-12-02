@@ -64,6 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const adminToken = String(body.adminToken || '').trim();
     const portalId = String(body.portalId || '').trim();
+    const photoEvent = typeof body.photoEvent === 'string' ? body.photoEvent.trim() : '';
     const sourceUrl = String(body.sourceUrl || '').trim();
     const requestedType = String(body.fileType || 'PHOTO').toUpperCase();
     const isRawZip = body.rawZip === true;
@@ -89,7 +90,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (fileType !== detected) return json(res, 400, { error: `This Drive item is a ${detected.toLowerCase()}, not a ${fileType.toLowerCase()}.` });
     if (body.persist === false) return json(res, 200, { verified: true, fileType, driveId, metadata: { id: metadata.id, name: metadata.name, mimeType: metadata.mimeType, size: metadata.size || null } });
 
-    const saved: any = await rpc('delivery_admin_upsert_file', {
+    const saved: any = await rpc(fileType === 'PHOTO' && photoEvent ? 'delivery_admin_upsert_event_photo' : 'delivery_admin_upsert_file', {
+      ...(fileType === 'PHOTO' && photoEvent ? { p_photo_event: photoEvent } : {}),
       p_token: adminToken, p_portal_id: portalId, p_file_id: existingFileId,
       p_source_url: sourceUrl, p_file_type: fileType, p_title: title || metadata.name || null,
       p_file_name: fileNameInput || metadata.name || null, p_mime_type: metadata.mimeType || null,
