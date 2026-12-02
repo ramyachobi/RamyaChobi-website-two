@@ -19,6 +19,7 @@ export type DeliveryFinalFile = {
   google_drive_link?: string | null;
   file_size_bytes?: number | null;
   is_raw?: boolean;
+  photo_event?: string | null;
 };
 
 export type DeliveryAdminFile = DeliveryFinalFile & {
@@ -461,7 +462,7 @@ export async function deleteDeliveryFile(input: { token: string; fileId: string 
 }
 
 
-export async function syncDeliveryFolder(input: { adminToken: string; portalId: string; folderUrl: string; fileType?: 'PHOTO' | 'VIDEO'; raw?: boolean }) {
+export async function syncDeliveryFolder(input: { adminToken: string; portalId: string; folderUrl: string; fileType?: 'PHOTO' | 'VIDEO'; raw?: boolean; photoEvent?: string }) {
   let pageToken = '';
   let imported = 0;
   let skipped = 0;
@@ -643,6 +644,7 @@ export async function validateAndSaveDeliveryFile(input: {
   isVisible?: boolean;
   persist?: boolean;
   rawZip?: boolean;
+  photoEvent?: string;
 }) {
   const response = await fetch('/api/delivery-validate', {
     method: 'POST',
@@ -659,6 +661,7 @@ export async function validateAndSaveDeliveryFile(input: {
       isVisible: input.isVisible ?? true,
       persist: input.persist !== false,
       rawZip: input.rawZip === true,
+      photoEvent: input.photoEvent,
     }),
   });
   const rawResponse = await response.text();
