@@ -72,6 +72,8 @@ import SpinResultAdmin from '../components/SpinResultAdmin';
 import DriveDeliveryPickerModal from '../components/DriveDeliveryPickerModal';
 import DriveConnectionCard from '../components/DriveConnectionCard';
 
+const PHOTO_EVENTS = ['হলুদ', 'বিয়ে', 'বৌভাত', 'প্রি-ওয়েডিং', 'পোস্ট-ওয়েডিং'];
+
 const ADMIN_TOKEN_KEY = 'ramya_booking_admin_token_v1';
 
 function isGoogleDriveFolderLink(value: string) {
@@ -190,6 +192,8 @@ export default function RamyaChobiDeliveryAdmin() {
   const [bookingPaymentMessage, setBookingPaymentMessage] = useState('');
   const [filesByPortal, setFilesByPortal] = useState<Record<string, DeliveryAdminFile[]>>({});
   const [fileDrafts, setFileDrafts] = useState<Record<string, { url: string; fileName: string; title: string; type: 'PHOTO' | 'VIDEO' | 'DOCUMENT' | 'FOLDER'; sortOrder: string }>>({});
+  const [photoEventByPortal, setPhotoEventByPortal] = useState<Record<string, string>>({});
+  const [customPhotoEventByPortal, setCustomPhotoEventByPortal] = useState<Record<string, string>>({});
   const [fileMetaByPortal, setFileMetaByPortal] = useState<Record<string, { name?: string; mimeType?: string; size?: string | null }>>({});
   const [fileErrorByPortal, setFileErrorByPortal] = useState<Record<string, string>>({});
   const [rawZipLinksByPortal, setRawZipLinksByPortal] = useState<Record<string, { photos: string; videos: string }>>({});
@@ -703,7 +707,7 @@ export default function RamyaChobiDeliveryAdmin() {
     const url = folder ? `https://drive.google.com/drive/folders/${item.id}` : `https://drive.google.com/file/d/${item.id}/view`;
     setDrivePickerPortalId('');
     updateFileDraft(portalId, { url, title: item.name, fileName: item.name, type });
-    void addFinalDeliveryFile(portalId, folder ? { url, name: item.name } : undefined);
+    void addFinalDeliveryFile(portalId, { url, name: item.name, type });
   }
   function openDeliveryDrivePicker(portalId: string) { setDrivePickerPortalId(portalId); }
 
@@ -714,16 +718,19 @@ export default function RamyaChobiDeliveryAdmin() {
     }));
   }
 
-  async function addFinalDeliveryFile(portalId: string, pickedFolder?: { url: string; name: string }) {
+  async function addFinalDeliveryFile(portalId: string, pickedItem?: { url: string; name: string; type: DeliveryAdminFile['file_type'] }) {
     const currentDraft = fileDrafts[portalId] || { url: '', fileName: '', title: '', type: 'PHOTO' as const, sortOrder: '' };
-    const draft = pickedFolder ? { ...currentDraft, url: pickedFolder.url, title: pickedFolder.name, type: 'FOLDER' as const } : currentDraft;
+    const draft = pickedItem ? { ...currentDraft, url: pickedItem.url, title: pickedItem.name, fileName: pickedItem.name, type: pickedItem.type } : currentDraft;
+    const eventChoice = photoEventByPortal[portalId];
+    const photoEvent = eventChoice === 'custom' ? (customPhotoEventByPortal[portalId] || '').trim() : eventChoice;
+    if ((draft.type === 'PHOTO' || draft.type === 'FOLDER') && eventChoice === 'custom' && !photoEvent) { setNotice('প্রোগ্রামের নাম লিখুন।'); return; }
     if (!draft.url.trim()) { setNotice('Paste a Google Drive link or choose a folder with Browse Drive.'); return; }
     setLoading(true); setNotice('Validating private Google Drive link...');
     setFileErrorByPortal((current) => ({ ...current, [portalId]: '' }));
     try {
       if (draft.type === 'FOLDER') {
         const verified = await validateAndSaveDeliveryFile({ adminToken: token, portalId, sourceUrl: draft.url.trim(), fileType: 'FOLDER', persist: false });
-        const result = await syncDeliveryFolder({ adminToken: token, portalId, folderUrl: draft.url.trim() });
+        const result = await syncDeliveryFolder({ adminToken: token, portalId, folderUrl: draft.url.trim(), photoEvent });
         setFileMetaByPortal((current) => ({ ...current, [portalId]: { name: verified.metadata.name, mimeType: verified.metadata.mimeType, size: verified.metadata.size || null } }));
         setNotice(`Link verified: ${verified.metadata.name}. ${result.imported} file(s) imported from the private folder.`);
       } else {
@@ -731,6 +738,7 @@ export default function RamyaChobiDeliveryAdmin() {
           adminToken: token,
           portalId,
           sourceUrl: draft.url.trim(),
+          photoEvent,
           fileType: draft.type,
           fileName: draft.fileName.trim() || null,
           title: draft.title.trim() || null,
@@ -1235,6 +1243,15 @@ export default function RamyaChobiDeliveryAdmin() {
                       <select value={fileDrafts[portal.id]?.type || 'PHOTO'} onChange={(e) => updateFileDraft(portal.id, { type: e.target.value as 'PHOTO' | 'VIDEO' | 'DOCUMENT' | 'FOLDER' })} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm">
                         <option value="PHOTO">Photo</option><option value="VIDEO">Video</option><option value="DOCUMENT">Document</option><option value="FOLDER">Google Drive Folder</option>
                       </select>
+                      <label className="grid gap-1 text-sm font-semibold">
+                        ছবির প্রোগ্রাম
+                        <select value={photoEventByPortal[portal.id] || ''} onChange={e => setPhotoEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm">
+                          <option value="">সাধারণ ছবি</option>
+                          {PHOTO_EVENTS.map(event => <option key={event} value={event}>{event}</option>)}
+                          <option value="custom">অন্যান্য প্রোগ্রাম</option>
+                        </select>
+                      </label>
+                      {photoEventByPortal[portal.id] === 'custom' && <input aria-label="প্রোগ্রামের নাম" value={customPhotoEventByPortal[portal.id] || ''} onChange={e => setCustomPhotoEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} placeholder="প্রোগ্রামের নাম" maxLength={80} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />}
                       <input value={fileDrafts[portal.id]?.fileName || ''} onChange={(e) => updateFileDraft(portal.id, { fileName: e.target.value })} placeholder="File name (optional)" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
                       <input value={fileDrafts[portal.id]?.title || ''} onChange={(e) => updateFileDraft(portal.id, { title: e.target.value })} placeholder="Display title (optional)" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
                       <input value={fileDrafts[portal.id]?.sortOrder || ''} onChange={(e) => updateFileDraft(portal.id, { sortOrder: e.target.value })} type="number" placeholder="Order" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />

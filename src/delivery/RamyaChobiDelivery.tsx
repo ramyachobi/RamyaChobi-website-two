@@ -120,7 +120,19 @@ export default function RamyaChobiDelivery({ token, view: viewSegment }: { token
   const videoItems = useMemo(() => data ? deliveryPreviews(data, 'VIDEO') : [], [data]);
   const rawPhotoItems = useMemo(() => data ? deliveryPreviews(data, 'PHOTO', true) : [], [data]);
   const rawVideoItems = useMemo(() => data ? deliveryPreviews(data, 'VIDEO', true) : [], [data]);
-  const activeItems = view === 'photos' ? photoItems : view === 'videos' ? videoItems : view === 'raw-photos' ? rawPhotoItems : view === 'raw-videos' ? rawVideoItems : [];
+  const photoFolders = useMemo(() => {
+    const folders = new Map<string, typeof photoItems>();
+    for (const item of photoItems) {
+      const name = item.file?.photo_event || '';
+      const items = folders.get(name) || [];
+      items.push(item);
+      folders.set(name, items);
+    }
+    return folders;
+  }, [photoItems]);
+  const selectedFolder = new URLSearchParams(window.location.search).get('photoEvent');
+  const showPhotoFolders = view === 'photos' && selectedFolder === null;
+  const activeItems = view === 'photos' ? photoFolders.get(selectedFolder ?? '') || [] : view === 'videos' ? videoItems : view === 'raw-photos' ? rawPhotoItems : view === 'raw-videos' ? rawVideoItems : [];
 
   useEffect(() => {
     if (!data?.id) return;
@@ -242,11 +254,24 @@ export default function RamyaChobiDelivery({ token, view: viewSegment }: { token
   const directoryReturnHref = fromDirectory ? `/delivery${directorySearch.toString() ? `?${directorySearch.toString()}` : ''}` : null;
   const preserveDirectoryContext = (path: string) => { if (!fromDirectory) return path; const next = new URL(path, window.location.origin); next.searchParams.set('from', 'list'); for (const key of ['q', 'date']) { const value = directoryParams.get(key); if (value) next.searchParams.set(key, value); } return `${next.pathname}${next.search}`; };
   const href = (page: 'main' | 'photos' | 'videos' | 'raw-photos' | 'raw-videos' | 'recovery') => preserveDirectoryContext(deliveryPath(token, page, previewMode));
+  function photoFolderHref(name: string) {
+    const path = href('photos');
+    return path + (path.includes('?') ? '&' : '?') + new URLSearchParams({ photoEvent: name }).toString();
+  }
+
   if (view !== 'main') return <main className="min-h-screen bg-[#f6f2ea] text-stone-900"><header className="border-b border-stone-200 bg-white px-5 py-6"><div className="mx-auto max-w-6xl">{directoryReturnHref && <a href={directoryReturnHref} className="mb-3 inline-flex min-h-9 items-center rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-900">← সব ডেলিভারি</a>}<p className="text-xs font-bold tracking-widest text-emerald-800">RAMYACHOBI · PRIVATE DELIVERY</p><h1 className="mt-2 text-2xl font-bold">{data.client_name}</h1><p className="mt-2 text-sm text-stone-500">{data.event_name || 'Final Delivery'} · {date(data.event_date)}</p>{previewMode && <p className="mt-2 text-sm text-amber-800">Admin preview</p>}</div></header><div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
     {view === 'recovery' ? <><a href={href('main')} className="inline-block rounded-xl border bg-white px-4 py-3 font-bold">← মূল ডেলিভারি পেজে ফিরুন</a><h2 className="text-2xl font-bold">File Recovery / অ্যাক্সেসের সাহায্য</h2><DeliveryRecoveryNotice portalId={data.id} clientToken={token} expiresAt={accessExpiry} title={data.event_name || data.client_name} /></> : <>
       <DeliveryCountdown expiresAt={accessExpiry} serverOffset={serverOffset} />
       {bulkFiles.length > 0 && <DeliveryBulkDownloads files={bulkFiles} allowed={fileCanDownload} onDownload={downloadOne} onClose={() => setBulkFiles([])} />}
-      <DeliveryPreviewGallery kind={view === 'photos' || view === 'raw-photos' ? 'PHOTO' : 'VIDEO'} raw={view === 'raw-photos' || view === 'raw-videos'} items={unavailable ? [] : activeItems} backHref={href('main')} source={previewSource} resolveSource={resolvePreview} allowed={fileCanDownload} onDownload={file => void downloadOne(file)} onDownloadAll={() => { const files = view === 'photos' ? photos : view === 'videos' ? videos : view === 'raw-photos' ? rawPhotoFiles : rawVideoFiles; void downloadZip(files.filter(fileCanDownload), `ramyachobi-${view}.zip`); }} busy={downloading} error={downloadError} previewEnabled={!unavailable && data.preview_enabled !== false} />
+      {showPhotoFolders ? <section aria-label="ছবির ফোল্ডার" className="rounded-3xl border border-stone-200 bg-white p-5">
+        <a href={href('main')} className="inline-block rounded-xl border px-4 py-3 font-bold">← মূল ডেলিভারি পেজ</a>
+        <h2 className="my-4 text-2xl font-bold">ছবির ফোল্ডার</h2>
+        {!unavailable && data.preview_enabled !== false && photoFolders.size ? <div className="grid gap-3 sm:grid-cols-2">
+          {Array.from(photoFolders, ([name, items]) => <a key={name} href={photoFolderHref(name)} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 font-bold text-emerald-950">
+            {name || 'সাধারণ ছবি'} <span className="text-sm font-normal">· {items.length}টি ছবি</span>
+          </a>)}
+        </div> : <p>দেখার জন্য কোনো ছবি নেই।</p>}
+      </section> : <DeliveryPreviewGallery kind={view === 'photos' || view === 'raw-photos' ? 'PHOTO' : 'VIDEO'} raw={view === 'raw-photos' || view === 'raw-videos'} items={unavailable ? [] : activeItems} backHref={view === 'photos' ? href('photos') : href('main')} source={previewSource} resolveSource={resolvePreview} allowed={fileCanDownload} onDownload={file => void downloadOne(file)} onDownloadAll={() => { const files = view === 'photos' ? photos.filter(file => (file.photo_event || '') === selectedFolder) : view === 'videos' ? videos : view === 'raw-photos' ? rawPhotoFiles : rawVideoFiles; void downloadZip(files.filter(fileCanDownload), `ramyachobi-${view}.zip`); }} busy={downloading} error={downloadError} previewEnabled={!unavailable && data.preview_enabled !== false} />}
     </>}
   </div></main>;
 
