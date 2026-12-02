@@ -106,7 +106,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     for (let start = 0; start < supported.length; start += 5) {
       const batch = supported.slice(start, start + 5);
       const saved = await Promise.all(batch.map(({ file, sourceIndex, type }) => rpc(type === 'PHOTO' && photoEvent && !markAsRaw ? 'delivery_admin_upsert_event_photo' : 'delivery_admin_upsert_file', {
-      ...(type === 'PHOTO' && photoEvent && !markAsRaw ? { p_photo_event: photoEvent } : {}),
+        ...(type === 'PHOTO' && photoEvent && !markAsRaw ? { p_photo_event: photoEvent } : {}),
         p_token: adminToken,
         p_portal_id: portalId,
         p_file_id: existingByDriveId.get(String(file.id)) || null,
