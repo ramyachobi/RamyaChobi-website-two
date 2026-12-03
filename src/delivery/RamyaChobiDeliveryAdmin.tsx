@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../services/supabase';
 import {
   BadgeCheck,
   Archive,
@@ -71,6 +72,20 @@ import { BookingDiscussionAdmin, CustomPackageAdmin } from '../booking/CustomPac
 import SpinResultAdmin from '../components/SpinResultAdmin';
 import DriveDeliveryPickerModal from '../components/DriveDeliveryPickerModal';
 import DriveConnectionCard from '../components/DriveConnectionCard';
+
+function deliveryFileFolders(files: DeliveryAdminFile[]) {
+  const folders = new Map<string, { label: string; files: DeliveryAdminFile[] }>();
+  for (const file of files) {
+    const raw = Boolean(file.is_raw);
+    const event = file.photo_event?.trim();
+    const kind = file.file_type === 'PHOTO' ? 'ছবি' : file.file_type === 'VIDEO' ? 'ভিডিও' : file.file_type === 'FOLDER' ? 'Drive ফোল্ডার' : 'ডকুমেন্ট';
+    const key = JSON.stringify([raw, event || '', event ? '' : file.file_type]);
+    const folder = folders.get(key) || { label: (raw ? 'RAW · ' : '') + (event || kind), files: [] };
+    folder.files.push(file);
+    folders.set(key, folder);
+  }
+  return [...folders];
+}
 
 const PHOTO_EVENTS = ['হলুদ', 'বিয়ে', 'বৌভাত', 'রিসেপশন', 'প্রি-ওয়েডিং', 'পোস্ট-ওয়েডিং'];
 
@@ -844,6 +859,26 @@ export default function RamyaChobiDeliveryAdmin() {
     }
   }
 
+  async function removeDeliveryFolder(portalId: string, name: string, files: DeliveryAdminFile[]) {
+    if (!window.confirm('“' + name + '” ফোল্ডারের ' + files.length + 'টি ফাইল ক্লায়েন্টের ডেলিভারি থেকে সরাবেন? Google Drive-এ মূল ফাইল থাকবে।')) return;
+    const ids = files.map(file => file.id);
+    const selected = new Set(ids);
+    setLoading(true);
+    setNotice('');
+    try {
+      const { error } = await (supabase as any).rpc('delivery_admin_delete_files', {
+        p_token: token, p_portal_id: portalId, p_file_ids: ids,
+      });
+      if (error) throw error;
+      setFilesByPortal(current => ({ ...current, [portalId]: (current[portalId] || []).filter(file => !selected.has(file.id)) }));
+      setNotice(ids.length + 'টি ফাইল ডেলিভারি থেকে সরানো হয়েছে।');
+    } catch (error: any) {
+      setNotice(error?.message || 'ফোল্ডার সরানো যায়নি।');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function removeFinalDeliveryFile(portalId: string, fileId: string) {
     setLoading(true); setNotice('');
     try {
@@ -1252,7 +1287,7 @@ export default function RamyaChobiDeliveryAdmin() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="font-semibold">Final Delivery Files</h3>
-                        <p className="mt-1 text-xs text-stone-600">Browse your Google Drive or paste a private photo, video, or folder link. Customer access still follows payment and Drive Link Access settings.</p>
+                        <p className="mt-1 text-xs text-stone-600">Drive লিংক দিন অথবা Browse Drive চাপুন।</p>
                       </div>
                       <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-stone-600">{(filesByPortal[portal.id] || []).length} file(s)</span>
                     </div>
@@ -1271,14 +1306,19 @@ export default function RamyaChobiDeliveryAdmin() {
                         </select>
                       </label>
                       {photoEventByPortal[portal.id] === 'custom' && <input aria-label="প্রোগ্রামের নাম" value={customPhotoEventByPortal[portal.id] || ''} onChange={e => setCustomPhotoEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} placeholder="প্রোগ্রামের নাম" maxLength={80} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />}
-                      <input value={fileDrafts[portal.id]?.fileName || ''} onChange={(e) => updateFileDraft(portal.id, { fileName: e.target.value })} placeholder="File name (optional)" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
-                      <input value={fileDrafts[portal.id]?.title || ''} onChange={(e) => updateFileDraft(portal.id, { title: e.target.value })} placeholder="Display title (optional)" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
-                      <input value={fileDrafts[portal.id]?.sortOrder || ''} onChange={(e) => updateFileDraft(portal.id, { sortOrder: e.target.value })} type="number" placeholder="Order" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
+                      <details className="rounded-xl border border-stone-200 px-3 py-2 sm:col-span-2">
+                        <summary className="cursor-pointer text-sm font-semibold">ফাইলের নাম ও ক্রম (ঐচ্ছিক)</summary>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <input value={fileDrafts[portal.id]?.fileName || ''} onChange={(e) => updateFileDraft(portal.id, { fileName: e.target.value })} placeholder="File name (optional)" className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
+                      <input value={fileDrafts[portal.id]?.title || ''} onChange={(e) => updateFileDraft(portal.id, { title: e.target.value })} placeholder="Display title (optional)" className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
+                      <input value={fileDrafts[portal.id]?.sortOrder || ''} onChange={(e) => updateFileDraft(portal.id, { sortOrder: e.target.value })} type="number" placeholder="Order" className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
+                        </div>
+                      </details>
                       <button onClick={() => addFinalDeliveryFile(portal.id)} disabled={loading} className="rounded-xl bg-amber-300 px-3.5 py-2 text-sm font-bold text-stone-950 disabled:opacity-50">{loading ? 'Validating...' : 'Verify & Save'}</button>
                     </div>
-                    <div className="mt-3 rounded-xl border border-emerald-200 bg-white p-4">
-                      <h4 className="font-semibold text-emerald-950">RAW Files · Photos & Videos</h4>
-                      <p className="mt-1 text-xs leading-5 text-stone-600">প্রিভিউ ও আলাদা Download All সুবিধার জন্য normal Drive folder import করুন। ZIP দিতে চাইলে আলাদা ZIP link ব্যবহার করুন। ফাইলগুলো connected Drive account থেকে access করা যেতে হবে।</p>
+                    <details className="mt-3 rounded-xl border border-emerald-200 bg-white p-3">
+                      <summary className="cursor-pointer font-semibold text-emerald-950">RAW ফাইল যোগ করুন</summary>
+                      <p className="mt-1 text-xs text-stone-600">প্রোগ্রাম বেছে Drive ফোল্ডার বা ZIP লিংক দিন।</p>
                       <div className="mt-3 grid gap-3 lg:grid-cols-2">
                         <label className="grid gap-1 text-sm font-semibold lg:col-span-2">
                           RAW ফাইলের প্রোগ্রাম
@@ -1291,8 +1331,8 @@ export default function RamyaChobiDeliveryAdmin() {
                         {rawEventByPortal[portal.id] === 'custom' && <input aria-label="RAW প্রোগ্রামের নাম" value={rawCustomEventByPortal[portal.id] || ''} onChange={e => setRawCustomEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} placeholder="প্রোগ্রামের নাম" maxLength={80} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm lg:col-span-2" />}
                         {(['photos', 'videos'] as const).map((media) => {
                           const mediaLabel = media === 'photos' ? 'Photos' : 'Videos';
-                          return <div key={media} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-                            <h5 className="mb-3 text-sm font-bold text-stone-800">RAW {mediaLabel}</h5>
+                          return <details key={media} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+                            <summary className="mb-3 cursor-pointer text-sm font-bold text-stone-800">RAW {mediaLabel}</summary>
                             <label className="mb-1 block text-xs font-semibold text-stone-600">Normal folder for preview and individual files</label>
                             <input value={rawFolderLinksByPortal[portal.id]?.[media] || ''} onChange={(event) => setRawFolderLinksByPortal((current) => ({ ...current, [portal.id]: { photos: current[portal.id]?.photos || '', videos: current[portal.id]?.videos || '', [media]: event.target.value } }))} placeholder="Google Drive folder link" className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
                             <button type="button" onClick={() => void importRawDeliveryFolder(portal.id, media)} disabled={loading} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-sm font-bold text-emerald-900 disabled:opacity-50">
@@ -1304,10 +1344,10 @@ export default function RamyaChobiDeliveryAdmin() {
                             <button type="button" onClick={() => void addRawZipFromDrive(portal.id, media)} disabled={loading} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-900 disabled:opacity-50">
                               <Archive className="h-4 w-4" /> {loading ? 'Verifying…' : `Add RAW ${mediaLabel} ZIP`}
                             </button>
-                          </div>;
+                          </details>;
                         })}
                       </div>
-                    </div>
+                    </details>
                     {fileMetaByPortal[portal.id] && (
                       <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                         <strong>Private file connected:</strong> {fileMetaByPortal[portal.id].name || 'Google Drive item'} · {fileMetaByPortal[portal.id].mimeType || 'Unknown type'}{fileMetaByPortal[portal.id].size ? ` · ${fileMetaByPortal[portal.id].size} bytes` : ''}
@@ -1319,11 +1359,21 @@ export default function RamyaChobiDeliveryAdmin() {
                       </div>
                     )}
                     <div className="mt-3 space-y-2">
-                      {(filesByPortal[portal.id] || []).map((file) => (
+                      {deliveryFileFolders(filesByPortal[portal.id] || []).map(([key, folder]) => (
+                        <details key={key} className="rounded-xl border border-stone-200 bg-white p-2">
+                          <summary className="cursor-pointer px-2 py-2 text-sm font-bold">
+                            {folder.label} · {folder.files.length}টি ফাইল
+                          </summary>
+                          <button type="button" onClick={() => void removeDeliveryFolder(portal.id, folder.label, folder.files)} disabled={loading} className="mb-2 ml-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-800 disabled:opacity-50">ফোল্ডারের সব ফাইল সরান</button>
+                          <div className="max-h-96 space-y-1 overflow-y-auto">
+                          {folder.files.map((file) => (
                         <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm">
                           <div className="min-w-0"><span className="font-semibold">{file.title || file.file_name || 'Untitled delivery file'}</span><span className="ml-2 text-xs text-stone-500">{file.file_type}</span></div>
                           <div className="flex gap-1.5"><button onClick={() => editFinalDeliveryFile(portal.id, file)} disabled={loading} className="rounded-lg bg-stone-100 px-2.5 py-1.5 text-xs font-bold text-stone-700 disabled:opacity-50">Edit</button><button onClick={() => toggleFinalDeliveryFile(portal.id, file)} disabled={loading} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 disabled:opacity-50">{file.is_visible ? 'Hide' : 'Show'}</button><button onClick={() => removeFinalDeliveryFile(portal.id, file.id)} disabled={loading} className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 disabled:opacity-50">Remove</button></div>
                         </div>
+                          ))}
+                          </div>
+                        </details>
                       ))}
                     </div>
                   </section>
