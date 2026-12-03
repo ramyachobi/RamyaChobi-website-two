@@ -3,9 +3,18 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download, Image as ImageIcon, Pla
 import type { DeliveryFinalFile } from '../services/deliveryPortalService';
 import type { DeliveryPreview } from './deliveryView';
 
-type Props = { kind: 'PHOTO' | 'VIDEO'; raw?: boolean; items: DeliveryPreview[]; backHref: string; source: (item: DeliveryPreview) => string; resolveSource: (item: DeliveryPreview) => Promise<string>; allowed: (file: DeliveryFinalFile) => boolean; onDownload: (file: DeliveryFinalFile) => void; onDownloadAll: () => void; busy: boolean; error: string; previewEnabled: boolean };
+type Props = { kind: 'PHOTO' | 'VIDEO'; raw?: boolean; items: DeliveryPreview[]; backHref: string; source: (item: DeliveryPreview) => string; resolveSource: (item: DeliveryPreview) => Promise<string>; allowed: (file: DeliveryFinalFile) => boolean; onDownload: (file: DeliveryFinalFile) => void; onDownloadAll: () => void; onDownloadSelected?: (files: DeliveryFinalFile[]) => void; busy: boolean; error: string; previewEnabled: boolean };
 export default function DeliveryPreviewGallery(props: Props) {
   const { kind, items } = props;
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  function choose(id: string, checked: boolean) {
+    setChosen(previous => {
+      const next = new Set(previous);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
   const [opened, setOpened] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -47,14 +56,21 @@ export default function DeliveryPreviewGallery(props: Props) {
     return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKey); };
   }, [opened, items.length, kind]);
   const permitted = items.filter(item => item.file && props.allowed(item.file));
+  const selected = permitted.flatMap(item => item.file && chosen.has(item.file.id) ? [item.file] : []);
+  const selectionAvailable = Boolean(props.onDownloadSelected && props.previewEnabled && permitted.length);
   const label = kind === 'PHOTO' ? 'Photos' : 'Videos';
   return <section>
     <a href={props.backHref} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-bold"><ArrowLeft className="h-4 w-4" />মূল ডেলিভারি পেজ / Back</a>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl font-bold">{props.raw ? `RAW ${label} Preview` : kind === 'PHOTO' ? 'ছবি দেখুন / Preview Photos' : 'ভিডিও দেখুন / Preview Videos'}</h2><p className="mt-2 text-sm text-stone-500">{items.length} {label.toLowerCase()} · {kind === 'PHOTO' ? 'ছবিতে চাপলে বড় করে দেখতে পারবেন।' : 'ভিডিওতে চাপলে প্লেয়ার খুলবে।'}</p></div><button type="button" disabled={!permitted.length || props.busy} onClick={props.onDownloadAll} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white disabled:opacity-40"><Download className="h-4 w-4" />Download All {props.raw ? `RAW ${label}` : label}</button></div>
+    {selectionAvailable && <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-white p-2 shadow-sm">
+      <span className="mr-auto px-1 text-sm" aria-live="polite">{selected.length}টি নির্বাচিত</span>
+      {selected.length > 0 && <button type="button" onClick={() => setChosen(new Set())} className="min-h-11 px-2 text-xs font-bold">নির্বাচন মুছুন</button>}
+      <button type="button" disabled={!selected.length || props.busy} onClick={() => props.onDownloadSelected?.(selected)} className="min-h-11 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-40">নির্বাচিত ফাইল ডাউনলোড</button>
+    </div>}
     {!props.previewEnabled ? <p className="rounded-2xl border bg-white p-6">প্রিভিউ এখন বন্ধ আছে। সাহায্যের জন্য মূল ডেলিভারি পেজে ফিরে যোগাযোগ করুন।</p> : !items.length ? <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center"><ImageIcon className="mx-auto h-10 w-10 text-stone-400" /><h3 className="mt-4 text-lg font-bold">{kind === 'PHOTO' ? 'এখনও ছবি যুক্ত করা হয়নি' : 'এখনও ভিডিও যুক্ত করা হয়নি'}</h3><p className="mt-2 text-sm text-stone-500">ফাইল প্রস্তুত হলে এখানে দেখা যাবে।</p></div> : <div className={'grid gap-4 '+(kind === 'PHOTO' ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3')}>
       {items.map((item, index) => <article key={item.key} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><button type="button" aria-label={`Preview ${item.title}`} onClick={event => { openerRef.current = event.currentTarget; setOpenedSource(''); setPreviewError(''); setOpened(index); }} className="relative block aspect-[4/3] w-full overflow-hidden bg-stone-100 focus-visible:outline-4 focus-visible:outline-emerald-600">
         {kind === 'PHOTO' ? props.source(item) ? <img src={props.source(item)} alt={item.title} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <ImageIcon className="mx-auto h-10 w-10 text-stone-400" /> : <><video src={props.source(item) || undefined} muted playsInline preload="metadata" controlsList="nodownload" tabIndex={-1} aria-hidden="true" className="pointer-events-none h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center bg-black/20"><PlayCircle className="h-14 w-14 text-white drop-shadow" /></span></>}
-      </button><div className="p-3"><h3 className="truncate text-sm font-semibold" title={item.title}>{item.title}</h3><button type="button" disabled={!item.file || !props.allowed(item.file) || props.busy} onClick={() => item.file && props.onDownload(item.file)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2 text-sm font-bold disabled:opacity-40"><Download className="h-4 w-4" />Download {kind === 'PHOTO' ? 'Photo' : 'Video'}</button></div></article>)}
+      </button><div className="p-3"><h3 className="truncate text-sm font-semibold" title={item.title}>{item.title}</h3>{selectionAvailable && item.file && props.allowed(item.file) && <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold"><input type="checkbox" aria-label={item.title + ' নির্বাচন করুন'} checked={chosen.has(item.file.id)} onChange={event => item.file && choose(item.file.id, event.target.checked)} />নির্বাচন করুন</label>}<button type="button" disabled={!item.file || !props.allowed(item.file) || props.busy} onClick={() => item.file && props.onDownload(item.file)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2 text-sm font-bold disabled:opacity-40"><Download className="h-4 w-4" />Download {kind === 'PHOTO' ? 'Photo' : 'Video'}</button></div></article>)}
     </div>}
     {!permitted.length && items.length > 0 && <p className="mt-4 text-sm text-stone-600">ডাউনলোডের অনুমতি বা মূল ফাইল এখনও পাওয়া যাচ্ছে না। মূল পেজে পেমেন্ট ও অ্যাক্সেসের সময় দেখুন।</p>}
     {props.error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{props.error}</p>}
