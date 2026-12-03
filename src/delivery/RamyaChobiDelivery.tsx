@@ -278,10 +278,21 @@ export default function RamyaChobiDelivery({ token, view: viewSegment }: { token
         <a href={href('main')} className="inline-block rounded-xl border px-4 py-3 font-bold">← মূল ডেলিভারি পেজ</a>
         <h2 className="my-4 text-2xl font-bold">{view === 'photos' ? 'ছবির ফোল্ডার' : 'RAW প্রোগ্রামের ফোল্ডার'}</h2>
         {!unavailable && data.preview_enabled !== false && photoFolders.size ? <div className="grid gap-3 sm:grid-cols-2">
-          {Array.from(photoFolders, ([name, items]) => <a key={name} href={photoFolderHref(name)} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 font-bold text-emerald-950">
-            {name || (view === 'photos' ? 'সাধারণ ছবি' : 'সাধারণ RAW ফাইল')} <span className="text-sm font-normal">· {items.length}টি</span>
-          </a>)}
+          {Array.from(photoFolders, ([name, items]) => {
+            const label = name || (view === 'photos' ? 'সাধারণ ছবি' : 'সাধারণ RAW ফাইল');
+            const files = items.flatMap(({ file }) => file && fileCanDownload(file) ? [file] : []);
+            return <div key={name} className="flex flex-wrap items-center gap-x-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-950">
+              <a href={photoFolderHref(name)} className="min-w-0 flex-1 break-words py-3 font-bold">
+                {label} <span className="text-sm font-normal">· {items.length}টি</span>
+              </a>
+              <button type="button" disabled={!files.length || downloading} aria-label={label + ' ডাউনলোড'} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-bold underline disabled:cursor-not-allowed disabled:opacity-50" onClick={() => {
+                if (files.length === 1) downloadOne(files[0]);
+                else void downloadZip(files, 'ramyachobi-' + view + '.zip');
+              }}><Download size={16} aria-hidden="true" /> ডাউনলোড</button>
+            </div>;
+          })}
         </div> : <p>দেখার জন্য কোনো ছবি নেই।</p>}
+        {downloadError && <p role="alert" className="mt-3 text-sm text-red-800">{downloadError}</p>}
       </section> : <DeliveryPreviewGallery kind={view === 'photos' || view === 'raw-photos' ? 'PHOTO' : 'VIDEO'} raw={view === 'raw-photos' || view === 'raw-videos'} items={unavailable ? [] : activeItems} backHref={groupedView ? href(view) : href('main')} source={previewSource} resolveSource={resolvePreview} allowed={fileCanDownload} onDownload={file => void downloadOne(file)} onDownloadSelected={view === 'photos' || view === 'videos' ? files => {
         const selected = files.filter(fileCanDownload);
         if (selected.length === 1) downloadOne(selected[0]);
