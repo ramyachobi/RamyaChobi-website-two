@@ -72,7 +72,7 @@ import SpinResultAdmin from '../components/SpinResultAdmin';
 import DriveDeliveryPickerModal from '../components/DriveDeliveryPickerModal';
 import DriveConnectionCard from '../components/DriveConnectionCard';
 
-const PHOTO_EVENTS = ['হলুদ', 'বিয়ে', 'বৌভাত', 'প্রি-ওয়েডিং', 'পোস্ট-ওয়েডিং'];
+const PHOTO_EVENTS = ['হলুদ', 'বিয়ে', 'বৌভাত', 'রিসেপশন', 'প্রি-ওয়েডিং', 'পোস্ট-ওয়েডিং'];
 
 const ADMIN_TOKEN_KEY = 'ramya_booking_admin_token_v1';
 
@@ -196,6 +196,8 @@ export default function RamyaChobiDeliveryAdmin() {
   const [customPhotoEventByPortal, setCustomPhotoEventByPortal] = useState<Record<string, string>>({});
   const [fileMetaByPortal, setFileMetaByPortal] = useState<Record<string, { name?: string; mimeType?: string; size?: string | null }>>({});
   const [fileErrorByPortal, setFileErrorByPortal] = useState<Record<string, string>>({});
+  const [rawEventByPortal, setRawEventByPortal] = useState<Record<string, string>>({});
+  const [rawCustomEventByPortal, setRawCustomEventByPortal] = useState<Record<string, string>>({});
   const [rawZipLinksByPortal, setRawZipLinksByPortal] = useState<Record<string, { photos: string; videos: string }>>({});
   const [rawFolderLinksByPortal, setRawFolderLinksByPortal] = useState<Record<string, { photos: string; videos: string }>>({});
   const [drivePickerPortalId, setDrivePickerPortalId] = useState('');
@@ -759,7 +761,20 @@ export default function RamyaChobiDeliveryAdmin() {
     finally { setLoading(false); }
   }
 
+  function rawProgram(portalId: string) {
+    const choice = rawEventByPortal[portalId];
+    const name = choice === 'custom' ? (rawCustomEventByPortal[portalId] || '').trim() : choice;
+    if (choice === 'custom' && !name) {
+      setNotice('RAW প্রোগ্রামের নাম লিখুন।');
+      setFileErrorByPortal(current => ({ ...current, [portalId]: 'RAW প্রোগ্রামের নাম লিখুন।' }));
+      return null;
+    }
+    return name || '';
+  }
+
   async function addRawZipFromDrive(portalId: string, media: 'photos' | 'videos') {
+    const photoEvent = rawProgram(portalId);
+    if (photoEvent === null) return;
     const sourceUrl = (rawZipLinksByPortal[portalId]?.[media] || '').trim();
     const title = media === 'photos' ? 'RAW Photos ZIP' : 'RAW Videos ZIP';
     if (!sourceUrl) {
@@ -778,6 +793,7 @@ export default function RamyaChobiDeliveryAdmin() {
         title,
         sortOrder: (filesByPortal[portalId] || []).length,
         rawZip: true,
+        photoEvent,
         persist: true,
       });
       if (!verified.saved) throw new Error('RAW ZIP link was verified but not saved.');
@@ -795,6 +811,8 @@ export default function RamyaChobiDeliveryAdmin() {
   }
 
   async function importRawDeliveryFolder(portalId: string, media: 'photos' | 'videos') {
+    const photoEvent = rawProgram(portalId);
+    if (photoEvent === null) return;
     const folderUrl = (rawFolderLinksByPortal[portalId]?.[media] || '').trim();
     const title = media === 'photos' ? 'RAW Photos' : 'RAW Videos';
     if (!folderUrl || !isGoogleDriveFolderLink(folderUrl)) {
@@ -811,6 +829,7 @@ export default function RamyaChobiDeliveryAdmin() {
         folderUrl,
         fileType: media === 'photos' ? 'PHOTO' : 'VIDEO',
         raw: true,
+        photoEvent,
       });
       const files = await listDeliveryFiles({ token, portalId });
       setFilesByPortal((current) => ({ ...current, [portalId]: files }));
@@ -1261,6 +1280,15 @@ export default function RamyaChobiDeliveryAdmin() {
                       <h4 className="font-semibold text-emerald-950">RAW Files · Photos & Videos</h4>
                       <p className="mt-1 text-xs leading-5 text-stone-600">প্রিভিউ ও আলাদা Download All সুবিধার জন্য normal Drive folder import করুন। ZIP দিতে চাইলে আলাদা ZIP link ব্যবহার করুন। ফাইলগুলো connected Drive account থেকে access করা যেতে হবে।</p>
                       <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                        <label className="grid gap-1 text-sm font-semibold lg:col-span-2">
+                          RAW ফাইলের প্রোগ্রাম
+                          <select value={rawEventByPortal[portal.id] || ''} onChange={e => setRawEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm">
+                            <option value="">সাধারণ RAW ফাইল</option>
+                            {PHOTO_EVENTS.map(event => <option key={event} value={event}>{event}</option>)}
+                            <option value="custom">অন্যান্য প্রোগ্রাম</option>
+                          </select>
+                        </label>
+                        {rawEventByPortal[portal.id] === 'custom' && <input aria-label="RAW প্রোগ্রামের নাম" value={rawCustomEventByPortal[portal.id] || ''} onChange={e => setRawCustomEventByPortal(current => ({ ...current, [portal.id]: e.target.value }))} placeholder="প্রোগ্রামের নাম" maxLength={80} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm lg:col-span-2" />}
                         {(['photos', 'videos'] as const).map((media) => {
                           const mediaLabel = media === 'photos' ? 'Photos' : 'Videos';
                           return <div key={media} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
