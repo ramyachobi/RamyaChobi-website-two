@@ -90,8 +90,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (fileType !== detected) return json(res, 400, { error: `This Drive item is a ${detected.toLowerCase()}, not a ${fileType.toLowerCase()}.` });
     if (body.persist === false) return json(res, 200, { verified: true, fileType, driveId, metadata: { id: metadata.id, name: metadata.name, mimeType: metadata.mimeType, size: metadata.size || null } });
 
-    const saved: any = await rpc(fileType === 'PHOTO' && photoEvent ? 'delivery_admin_upsert_event_photo' : 'delivery_admin_upsert_file', {
-      ...(fileType === 'PHOTO' && photoEvent ? { p_photo_event: photoEvent } : {}),
+    const saved: any = await rpc(photoEvent && (fileType === 'PHOTO' || isRawZip) ? 'delivery_admin_upsert_event_photo' : 'delivery_admin_upsert_file', {
+      ...(photoEvent && (fileType === 'PHOTO' || isRawZip) ? { p_photo_event: photoEvent } : {}),
       p_token: adminToken, p_portal_id: portalId, p_file_id: existingFileId,
       p_source_url: sourceUrl, p_file_type: fileType, p_title: title || metadata.name || null,
       p_file_name: fileNameInput || metadata.name || null, p_mime_type: metadata.mimeType || null,
