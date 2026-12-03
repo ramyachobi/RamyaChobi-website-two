@@ -282,7 +282,11 @@ export default function RamyaChobiDelivery({ token, view: viewSegment }: { token
             {name || (view === 'photos' ? 'সাধারণ ছবি' : 'সাধারণ RAW ফাইল')} <span className="text-sm font-normal">· {items.length}টি</span>
           </a>)}
         </div> : <p>দেখার জন্য কোনো ছবি নেই।</p>}
-      </section> : <DeliveryPreviewGallery kind={view === 'photos' || view === 'raw-photos' ? 'PHOTO' : 'VIDEO'} raw={view === 'raw-photos' || view === 'raw-videos'} items={unavailable ? [] : activeItems} backHref={groupedView ? href(view) : href('main')} source={previewSource} resolveSource={resolvePreview} allowed={fileCanDownload} onDownload={file => void downloadOne(file)} onDownloadAll={() => { const files = view === 'photos' ? photos.filter(file => (file.photo_event || '') === selectedFolder) : view === 'videos' ? videos : view === 'raw-photos' ? rawPhotoFiles : rawVideoFiles; void downloadZip(files.filter(file => (!groupedView || (file.photo_event || '') === selectedFolder) && fileCanDownload(file)), `ramyachobi-${view}.zip`); }} busy={downloading} error={downloadError} previewEnabled={!unavailable && data.preview_enabled !== false} />}
+      </section> : <DeliveryPreviewGallery kind={view === 'photos' || view === 'raw-photos' ? 'PHOTO' : 'VIDEO'} raw={view === 'raw-photos' || view === 'raw-videos'} items={unavailable ? [] : activeItems} backHref={groupedView ? href(view) : href('main')} source={previewSource} resolveSource={resolvePreview} allowed={fileCanDownload} onDownload={file => void downloadOne(file)} onDownloadSelected={view === 'photos' || view === 'videos' ? files => {
+        const selected = files.filter(fileCanDownload);
+        if (selected.length === 1) downloadOne(selected[0]);
+        else if (selected.length > 1) void downloadZip(selected, 'ramyachobi-selected-' + view + '.zip');
+      } : undefined} onDownloadAll={() => { const files = view === 'photos' ? photos.filter(file => (file.photo_event || '') === selectedFolder) : view === 'videos' ? videos : view === 'raw-photos' ? rawPhotoFiles : rawVideoFiles; void downloadZip(files.filter(file => (!groupedView || (file.photo_event || '') === selectedFolder) && fileCanDownload(file)), `ramyachobi-${view}.zip`); }} busy={downloading} error={downloadError} previewEnabled={!unavailable && data.preview_enabled !== false} />}
     </>}
   </div></main>;
 
@@ -310,11 +314,16 @@ export default function RamyaChobiDelivery({ token, view: viewSegment }: { token
         <DeliveryCountdown expiresAt={accessExpiry} serverOffset={serverOffset} />
         {data.client_message && <div className="rounded-2xl border border-[#e8dfcf] bg-white p-4 text-sm leading-6"><strong>Message from RamyaChobi</strong><p className="mt-1 whitespace-pre-line text-stone-600">{data.client_message}</p></div>}
         {bulkFiles.length > 0 && <DeliveryBulkDownloads files={bulkFiles} allowed={fileCanDownload} onDownload={downloadOne} onClose={() => setBulkFiles([])} />}
-        <section aria-label="Your delivery files" className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-sm sm:p-6"><h2 className="text-lg font-bold">ছবি ও ভিডিও</h2><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <a href={href('photos')} className="flex min-h-16 flex-col justify-center rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950"><ImageIcon className="mb-1 h-5 w-5" /><strong>Preview Photos</strong><span className="mt-1 text-sm">{photoItems.length}টি ছবি</span></a>
-          <a href={href('videos')} className="flex min-h-16 flex-col justify-center rounded-2xl border border-stone-200 bg-stone-50 p-3 text-sm"><PlayCircle className="mb-1 h-5 w-5" /><strong>Preview Videos</strong><span className="mt-1 text-sm text-stone-600">{videoItems.length}টি ভিডিও</span></a>
-          <button type="button" onClick={() => void downloadZip(downloadAllFiles, 'ramyachobi-all-files.zip')} disabled={!downloadAllFiles.length || downloading} className="col-span-2 flex min-h-12 flex-wrap items-center gap-x-2 rounded-2xl bg-emerald-800 px-3 py-2 text-left text-sm text-white sm:col-span-1 disabled:opacity-40"><Download className="h-5 w-5 shrink-0" /><strong>{downloading ? 'ডাউনলোড প্রস্তুত হচ্ছে…' : 'Download All Files'}</strong><span className="mt-1 text-sm">{downloadAllFiles.length}টি ফাইল</span></button>
-        </div>{!allowedFiles.length && <p className="mt-2 text-xs text-stone-600">ডাউনলোডের জন্য পেমেন্ট যাচাই ও অনুমতি প্রয়োজন।</p>}{downloadError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{downloadError}</p>}
+        <section aria-label="Your delivery files" className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5">
+          <h2 className="text-base font-bold">এডিটেড ছবি ও ভিডিও</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {photoItems.length > 0 && <a href={href('photos')} className="inline-flex min-h-11 flex-1 items-center gap-2 rounded-lg bg-emerald-50 px-2.5 text-sm font-bold text-emerald-950"><ImageIcon className="h-4 w-4 shrink-0" /><span>ছবি দেখুন · {photoItems.length}</span></a>}
+            {videoItems.length > 0 && <a href={href('videos')} className="inline-flex min-h-11 flex-1 items-center gap-2 rounded-lg bg-stone-50 px-2.5 text-sm font-bold"><PlayCircle className="h-4 w-4 shrink-0" /><span>ভিডিও দেখুন · {videoItems.length}</span></a>}
+            {!photoItems.length && !videoItems.length && <p className="py-1 text-xs text-stone-600">প্রিভিউয়ের জন্য এডিটেড ছবি বা ভিডিও নেই।</p>}
+            <button type="button" onClick={() => void downloadZip(downloadAllFiles, 'ramyachobi-all-files.zip')} disabled={!downloadAllFiles.length || downloading} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-800 px-2.5 text-sm font-bold text-white disabled:opacity-40"><Download className="h-4 w-4 shrink-0" />{downloading ? 'প্রস্তুত হচ্ছে…' : 'সব ফাইল'}</button>
+          </div>
+          {!allowedFiles.length && <p className="mt-1 text-xs text-stone-600">ডাউনলোডের জন্য পেমেন্ট যাচাই ও অনুমতি প্রয়োজন।</p>}
+          {downloadError && <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">{downloadError}</p>}
         {(rawPhotoFiles.length > 0 || rawVideoFiles.length > 0) && <section aria-label="RAW photos and videos" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
           <h3 className="flex items-center gap-1.5 px-1 pb-1 text-sm font-bold text-emerald-950"><Archive className="h-4 w-4" /> RAW ফাইল</h3>
           {([
